@@ -455,6 +455,7 @@ impl Host {
                                     number: 41,
                                     id: String::new(),
                                 }),
+                                ..Default::default()
                             }),
                             Err(refusal) => {
                                 broker::reply(
@@ -2260,10 +2261,14 @@ fn the_bytes_of_a_conditional_write_are_the_ones_the_hosts_reader_is_held_to() {
 }}
 "#
     );
-    let file = concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/../vectors/set-app-path-if.vectors.json"
-    );
+    // The workspace shares this fixture with the real Supervisor. The
+    // isolated kit keeps its own copy beside the Rust crates.
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let file = if dir.ends_with("client-plugin") {
+        dir.join("../../Supervisor/ui/src/host/set-app-path-if.vectors.json")
+    } else {
+        dir.join("../vectors/set-app-path-if.vectors.json")
+    };
     if std::env::var("UPDATE_VECTORS").is_ok() {
         std::fs::write(file, &text).unwrap();
         return;

@@ -29,3 +29,17 @@ node "$PSIDE_SDK/pside.mjs" verify ../ipfs-build
 * [App Store listing](appstore/listing.md)
 
 Make changes and run the tests in this repository. A platform release selects a reviewed commit and package digest independently of the latest development branch.
+
+## Psibase workspace
+
+This repository owns the app sources and tests. Psibase pins a checkout at
+`packages/user/Ipfs/app`. Edit shared files here and update the pin
+after testing. The `platform/` directory holds workspace-specific entry points,
+tests and implementation files that depend on the host version or layout.
+Paths in those files are relative to their locations in `packages/user/Ipfs`.
+
+The workspace aliases its service crate as `ipfs-types` for the shared plugin. Its integration test reads the real Supervisor vector. The standalone kit carries a fixture for the same wire format. Vitest runs the browser cases with the same host substitutions as PsiDE.
+
+Run `yarn build` and `yarn test` from
+`packages/user/Ipfs/ui` in a configured Psibase checkout to check the
+workspace integration. Use PsiDE’s Tests panel for the standalone project.

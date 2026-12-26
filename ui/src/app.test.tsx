@@ -32,7 +32,7 @@ const until = async (done: () => boolean) => {
 };
 // File reads and estimation run asynchronously. Wait for the page's ready signal
 // before reading the estimate, switching tiers, confirming or cancelling.
-const estimated = () => until(() => !!document.querySelector('[data-testid="confirm-upload"]:enabled'));
+const estimated = () => until(() => document.querySelector<HTMLButtonElement>('[data-testid="confirm-upload"]')?.disabled === false);
 const show = async (plugin: FakePlugin, address: string) => {
     window.history.replaceState(null, "", address);
     host = document.createElement("div");
