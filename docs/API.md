@@ -11,7 +11,7 @@ The authoritative interface is the schema embedded in the compiled service. The 
 
 * [r-ipfs](../rust/r-ipfs/query.graphql)
 
-The client prepares operations against the PQL schema at `/pql-schema` and sends the encoded query to `/pql`. The GraphQL text documents the fields. Use PsiDE’s Dependencies view to compare imported interfaces before an upgrade.
+File operations use GraphQL text at `/graphql` as described by the linked schema. The app folder and identifier queries use a separate schema at `/pql-schema` and encoded requests at `/pql`. Check both paths after an interface change.
 
 ## Changing the interface
 

@@ -25,8 +25,14 @@ const settle = async () => {
 // Reading a File and transferring its bytes can span multiple task turns on WebKit.
 const until = async (done: () => boolean) => {
     const end = performance.now()+3000;
-    while (!done() && performance.now()<end) await act(() => new Promise(resolve=>setTimeout(resolve,5)));
+    while (!done()) {
+        if (performance.now() >= end) throw Error("File operation timed out. " + text().slice(-260));
+        await act(() => new Promise(resolve => setTimeout(resolve, 5)));
+    }
 };
+// File reads and estimation run asynchronously. Wait for the page's ready signal
+// before reading the estimate, switching tiers, confirming or cancelling.
+const estimated = () => until(() => !!document.querySelector('[data-testid="confirm-upload"]:enabled'));
 const show = async (plugin: FakePlugin, address: string) => {
     window.history.replaceState(null, "", address);
     host = document.createElement("div");
@@ -155,6 +161,7 @@ describe("your own files", () => {
         await show(plugin, "/@alice/site/");
         const files = [fileOf("index.html", 5000, 3), fileOf("logo.png", 18432, 4)];
         await fire(document.querySelector('[data-testid="drop-target"]')!, "drop", dragged({ files }));
+        await estimated();
         // Dialog 2: read once, the estimate asked, nothing sent yet.
         const dialog = document.querySelector('[data-testid="upload-dialog"]')!;
         expect(dialog.textContent).toContain('Add 2 files to "site"');
@@ -167,7 +174,6 @@ describe("your own files", () => {
         expect(plugin.made("estimate_upload")).toHaveLength(1);
         expect(plugin.made("upload_next")).toEqual([]);
 
-        await until(() => !!document.querySelector('[data-testid="confirm-upload"]:enabled'));
         await press(document.querySelector('[data-testid="confirm-upload"]'));
         await until(() => text().includes("Uploaded 2 files"));
         expect(plugin.made("upload_send")).toHaveLength(2);
@@ -179,6 +185,7 @@ describe("your own files", () => {
         const plugin = alice();
         await show(plugin, "/@alice/");
         await fire(row("photos"), "drop", dragged({ files: [fileOf("cat.png", 100)] }));
+        await estimated();
         expect(document.querySelector('[data-testid="upload-dialog"]')!.textContent).toContain('Add 1 file to "photos"');
         expect(plugin.made("upload_begin")).toEqual([{ path: "/photos/cat.png", size: 100, tier: 1, name: "cat.png" }]);
     });
@@ -187,6 +194,7 @@ describe("your own files", () => {
         const plugin = alice();
         await show(plugin, "/@alice/");
         await fire(document.querySelector('[data-testid="drop-target"]')!, "drop", dragged({ files: [fileOf("a.txt", 10)] }));
+        await estimated();
         await press(button("Cancel"));
         expect(plugin.made("upload_cancel")).toEqual([{ id: "upload-1" }]);
         expect(plugin.made("upload_next")).toEqual([]);
@@ -197,8 +205,11 @@ describe("your own files", () => {
         const plugin = alice();
         await show(plugin, "/@alice/");
         await fire(document.querySelector('[data-testid="drop-target"]')!, "drop", dragged({ files: [fileOf("code.wasm", 10)] }));
+        await estimated();
         const radios = document.querySelectorAll<HTMLInputElement>('[data-testid="upload-dialog"] input[name="tier"]');
         await press(radios[1]);
+        await until(() => plugin.made("estimate_upload").length >= 2);
+        await estimated();
         expect(plugin.made("upload_cancel")).toEqual([{ id: "upload-1" }]);
         expect(plugin.made("upload_begin").map((args) => args.tier)).toEqual([1, 0]);
         expect(plugin.made("estimate_upload")).toHaveLength(2);
@@ -208,11 +219,10 @@ describe("your own files", () => {
         const plugin = alice();
         await show(plugin, "/@alice/");
         await fire(document.querySelector('[data-testid="drop-target"]')!, "drop", dragged({ files: [fileOf("a.bin", 3 << 20)] }));
+        await estimated();
         plugin.failing.set("upload_send", "the connection was lost");
-        await until(() => !!document.querySelector('[data-testid="confirm-upload"]:enabled'));
         await press(document.querySelector('[data-testid="confirm-upload"]'));
         await until(() => text().includes("Could not finish: The connection was lost."));
-        if (!document.querySelector('[data-testid="uploads-strip"]')) throw Error(text().slice(-340)+ " "+JSON.stringify(plugin.made("upload_begin")));
         const strip = () => document.querySelector('[data-testid="uploads-strip"]')!.textContent!;
         expect(strip()).toContain("Could not finish: The connection was lost.");
         expect(rows()).not.toContain("a.bin");
@@ -237,11 +247,11 @@ describe("your own files", () => {
         };
         const data = { ...dragged({ files: [] }), items: [{ kind: "file", getAsFile: () => null, webkitGetAsEntry: () => folder }] };
         await fire(document.querySelector('[data-testid="drop-target"]')!, "drop", data as never);
+        await estimated();
         const dialog = document.querySelector('[data-testid="upload-dialog"]')!;
         expect(dialog.textContent).toContain('Add the folder "mysite" to "site"');
         expect(dialog.textContent).toContain('in place of everything in "site"');
         expect(plugin.made("upload_begin").map((args) => args.path)).toEqual(["", ""]);
-        await until(() => !!document.querySelector('[data-testid="confirm-upload"]:enabled'));
         await press(document.querySelector('[data-testid="confirm-upload"]'));
         await until(() => plugin.made("publish").length > 0 && rows().includes("main.css"));
         expect(plugin.made("publish")).toHaveLength(1);
