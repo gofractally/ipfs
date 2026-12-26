@@ -414,7 +414,8 @@ impl Host {
                     self.place(&path, &cid);
                 }
                 "putFolder" => {
-                    let (entries,): (Vec<ipfs_types::EntryIn>,) = psio::from_pssz(&action.data).unwrap();
+                    let (entries,): (Vec<ipfs_types::EntryIn>,) =
+                        psio::from_pssz(&action.data).unwrap();
                     self.folder_puts.push(entries.len());
                     let mut list = Vec::new();
                     for entry in &entries {
