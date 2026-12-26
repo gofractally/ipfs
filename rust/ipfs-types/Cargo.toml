@@ -1,0 +1,9 @@
+[package]
+name = "ipfs-types"
+version.workspace = true
+edition.workspace = true
+publish = false
+[dependencies]
+psio.workspace = true
+psibase.workspace = true
+serde.workspace = true

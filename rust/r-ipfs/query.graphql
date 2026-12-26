@@ -1,0 +1,243 @@
+scalar AccountNumber
+
+type ChunkPage {
+	"""
+	The file's size in bytes.
+	"""
+	size: Int!
+	"""
+	How many pages there are (1,024 chunks a page: the links of one node).
+	"""
+	pages: Int!
+	chunks: [ChunkRef!]!
+}
+
+type ChunkRef {
+	"""
+	The sha-256 of the chunk (hex).
+	"""
+	hash: String!
+	"""
+	Its content id: what to ask for.
+	"""
+	handle: String!
+	size: Int!
+}
+
+type FileEntry {
+	name: String!
+	"""
+	"file" or "folder"
+	"""
+	kind: String!
+	"""
+	A file's stored bytes; a folder's: the bytes of everything under it.
+	"""
+	size: Int!
+	"""
+	A file's type, from the end of its name; empty for a folder.
+	"""
+	contentType: String!
+	"""
+	The content id: a file's handle, or a folder's id.
+	"""
+	handle: String!
+	"""
+	Empty, or `br`: the stored bytes are the Brotli stream of the
+	file, and `size` and `handle` are of those.
+	"""
+	encoding: String!
+}
+
+type FolderPage {
+	"""
+	The folder's content id: the hash of everything in it.
+	"""
+	id: String!
+	"""
+	How many entries the folder has in all.
+	"""
+	count: Int!
+	entries: [FileEntry!]!
+	hasNextPage: Boolean!
+	"""
+	Give it as `after` for the next page.
+	"""
+	endCursor: String!
+}
+
+type Price {
+	"""
+	False: this network does not bill storage; the rest is 0.
+	"""
+	billed: Boolean!
+	"""
+	An estimate: what a net increase of that many billed bytes
+	costs now, in the billing token's smallest unit.
+	"""
+	cost: String!
+	"""
+	What freeing that many billed bytes pays in tokens: always 0.
+	Freed bytes return to the payer's reserved disk.
+	"""
+	refund: String!
+}
+
+type Query {
+	"""
+	A folder of an account's files, a page at a time in the order
+	of the names. Null: there is no such folder.
+	"""
+	folder(account: AccountNumber!, path: String!, first: Int, after: String): FolderPage
+	"""
+	What `path` names under `folder` of the account's files. Null: nothing.
+	"""
+	resolve(account: AccountNumber!, folder: String!, path: String!): Resolved
+	"""
+	For each content id: what the store has under it. A client that
+	builds folders where it is asks this for the sizes their
+	entries carry.
+	"""
+	stat(handles: [String!]!): [Stat!]!
+	"""
+	For each content id (a chunk's, a node's or a folder's): whether it is stored.
+	"""
+	have(handles: [String!]!): [Boolean!]!
+	"""
+	For each content id: where its bytes are kept (0 objective, 1
+	replicated), or -1: not stored. An uploader that wants a chunk
+	objective sends it again if it is only replicated.
+	"""
+	tiers(handles: [String!]!): [Int!]!
+	"""
+	A stored file's chunks, in order, 1,024 a page. Null: not stored.
+	"""
+	chunks(handle: String!, page: Int): ChunkPage
+	"""
+	What an account uploaded and has not put in a file yet
+	(content ids), after the content id `after`.
+	"""
+	holds(account: AccountNumber!, first: Int, after: String): [String!]!
+	"""
+	What storing `bytes` from the market costs now. (Freeing them
+	pays no tokens: `refund` is 0.)
+	"""
+	price(bytes: Int!): Price!
+	"""
+	An estimate of what an upload costs now: `kept` billed bytes
+	stay, and `held` more (the uploader's holds) are written by
+	one transaction and removed by a later one. All of them are
+	paid for when written; the held ones then return to the
+	uploader's reserved disk, which its next upload uses first.
+	"""
+	uploadPrice(kept: Int!, held: Int!): UploadPrice!
+	"""
+	An estimate of what unpinning `path` from the account's files
+	would release. Null: nothing is there.
+	"""
+	unpinEstimate(account: AccountNumber!, path: String!): UnpinEstimate
+}
+
+"""
+What a path names, as `resolve` answers it.
+"""
+type Resolved {
+	"""
+	"file" or "folder"
+	"""
+	kind: String!
+	"""
+	The content id, in text: a file's handle, or a folder's id.
+	"""
+	handle: String!
+	"""
+	A file's STORED bytes (of a compressed file: the compressed
+	bytes); a folder's: the bytes of everything under it, as the IPFS
+	tools count them (its blocks, itself included).
+	"""
+	size: Int!
+	"""
+	A file's content type, from the end of its name; empty for a folder.
+	"""
+	contentType: String!
+	"""
+	A file that is one chunk: its bytes are one row.
+	"""
+	singleChunk: Boolean!
+	"""
+	What a file's stored bytes are: empty, as they are; `br`, the
+	Brotli stream of the file (`handle` and `size` are of the stored
+	bytes either way).
+	"""
+	encoding: String!
+	"""
+	The id of the folder the path was resolved under (`folder`: an
+	account's `site`, say): which version of that folder this answer
+	is of. It is the hash of everything in it.
+	"""
+	version: String!
+	"""
+	The id of the account's top folder.
+	"""
+	root: String!
+}
+
+type Stat {
+	"""
+	False: the store does not have it; the rest is empty.
+	"""
+	stored: Boolean!
+	"""
+	"file" or "folder"
+	"""
+	kind: String!
+	"""
+	A file's bytes.
+	"""
+	size: Int!
+	"""
+	What a folder's entry for it says: the bytes of every block of it.
+	"""
+	tsize: Int!
+}
+
+type UnpinEstimate {
+	"""
+	The billed bytes of the rows the unpin would release.
+	"""
+	bytes: Int!
+	"""
+	False: the folder is larger than one estimate reads; `bytes`
+	is a lower bound.
+	"""
+	complete: Boolean!
+	billed: Boolean!
+	"""
+	Always 0: the released storage returns to the account's
+	reserved disk, and no tokens are paid for it.
+	"""
+	refund: String!
+}
+
+type UploadPrice {
+	"""
+	False: this network does not bill storage; the cost is 0.
+	"""
+	billed: Boolean!
+	"""
+	An estimate, in the billing token's smallest unit.
+	"""
+	cost: String!
+}
+
+"""
+Directs the executor to include this field or fragment only when the `if` argument is true.
+"""
+directive @include(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT
+"""
+Directs the executor to skip this field or fragment when the `if` argument is true.
+"""
+directive @skip(if: Boolean!) on FIELD | FRAGMENT_SPREAD | INLINE_FRAGMENT
+schema {
+	query: Query
+}

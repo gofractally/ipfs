@@ -1,0 +1,28 @@
+[package]
+name = "ipfs-client-plugin"
+description = "The file store's client plugin (/client/client-plugin.wasm): an account's folders, uploads in chunks that resume, downloads checked against their handle"
+version.workspace = true
+rust-version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+psio.workspace = true
+psibase.workspace = true
+psibase_client_plugin = { workspace = true }
+ipfs-client-api = { path = "../ipfs-client-api", version = "0.29.0" }
+ipfs-core = { path = "../ipfs-core", version = "0.29.0" }
+ipfs-types = { path = "../ipfs-types", version = "0.29.0" }
+# The service's events, as a subscriber is sent them (`follow`).
+event-wire = { path = "../../../psibase/packages/user/EventWire", version = "0.29.0" }
+# Files at a host (src/hosts.rs): the registry, the account's keys, and what x-files and its clients say to each other.
+hosts-client-api = { path = "../hosts-client-api", version = "0.29.0" }
+key-roots-client-api = { path = "../key-roots-client-api", version = "0.29.0" }
+xfiles-wire = { path = "../xfiles-wire", version = "0.29.0" }
+xfiles-client = { path = "../xfiles-client", version = "0.29.0" }
+serde.workspace = true
+serde_json.workspace = true

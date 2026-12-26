@@ -1,0 +1,12 @@
+import "../ui/src/app.test.tsx";
+import "../ui/src/components/apps-section.test.tsx";
+import "../ui/src/components/confirm-sheet.test.tsx";
+import "../ui/src/components/host-view.test.tsx";
+import "../ui/src/components/quiet-fields.test.tsx";
+import "../ui/src/components/views.test.tsx";
+import "../ui/src/lib/approve.test.ts";
+import "../ui/src/lib/apps.test.ts";
+import "../ui/src/lib/files.test.ts";
+import "../ui/src/lib/words.test.ts";
+import { run } from "./spec";
+await run();

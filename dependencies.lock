@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "interfaces": {
+    "events": {
+      "sha256": "fdbd0224d3507a9d3b884cebeba19b2ef1860597ebf8546f76294698c75d0dad",
+      "methods": [
+        "merkleOpen"
+      ]
+    },
+    "http": {
+      "sha256": "cd1ecacc39fcc05c427144814de9494187b669e814014734a751d95f8cdd4b7e",
+      "methods": [
+        "getServer"
+      ]
+    },
+    "key-roots": {
+      "sha256": "ec974871b954d8d5d66a28bfcb3393f211649312fb572cb9f29166037b394b58",
+      "methods": []
+    },
+    "merkle": {
+      "sha256": "cf0a43637c67ce7b26b2131ba24a88b7adb3bd1d123015e5b28a46968513d89a",
+      "methods": [
+        "emit"
+      ]
+    },
+    "setcode": {
+      "sha256": "68a90802023cd87aefa9678f3f8ee68b7318c59f34fc0394856132d781074c8f",
+      "methods": [
+        "setCode"
+      ]
+    },
+    "vserver": {
+      "sha256": "19139da0df1de7fa7c7b8e64da71594e588cae2b867284f8330f706310ec1b0f",
+      "methods": [
+        "get_disk_cost",
+        "is_billing_enabled"
+      ]
+    }
+  },
+  "libraries": {}
+}
