@@ -3,7 +3,7 @@
 import { suite } from "../../../tests/spec";
 const { describe, expect, it } = suite("Approve");
 
-import { alsoWords, answeredWords, asked, asksWords, chosen, meaningWords, siteOf, startAmount } from "./approve";
+import { alsoWords, answeredWords, asked, asksWords, chosen, meaningWords, publicationWords, siteOf, startAmount } from "./approve";
 import type { GrantRequest } from "./plugin";
 
 const request = (with_: Partial<GrantRequest> = {}): GrantRequest => ({
@@ -78,5 +78,17 @@ describe("the amount the person gives", () => {
         expect(chosen("0", "KB")).toEqual({ fault: "The least an app can be given is 1 KB." });
         expect(chosen("", "MB")).toEqual({ fault: "Give an amount." });
         expect(chosen("2000000", "MB")).toEqual({ fault: "The most an app can be given is 1 TB." });
+    });
+});
+
+describe("one-time publication in Files", () => {
+    it("shows the app, owner, full folder, content ID and exact modules", () => {
+        const data = { id: "publish-abc", account: "alice", app: "pside", path: "/apps/pside/release", cid: "bafy-release" };
+        const reviews = [0, 1, 2].map((modules) => publicationWords({ ...data, modules }));
+        expect(said(reviews[0].title)).toBe("@pside wants to publish a release for @alice.");
+        expect(reviews[0].folder).toBe("/apps/pside/release\nbafy-release");
+        expect(reviews[0].duration).toContain("five minutes");
+        expect(reviews.map((item) => item.changes.includes("server/service.wasm"))).toEqual([false, true, true]);
+        expect(reviews.map((item) => item.changes.includes("server/query.wasm"))).toEqual([false, false, true]);
     });
 });

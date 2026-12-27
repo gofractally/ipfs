@@ -16,8 +16,8 @@
 //! host is asked to show the page, and the caller is told `needs-user`.
 
 use crate::api::apps::{
-    events, tier, ApiHandler, AppEntry, AppFolder, File, Folder, GrantRequest, Place, Usage,
-    WriteIf, MAX_FILE, MAX_PLACES, MAX_READ_ID,
+    events, tier, ApiHandler, AppEntry, AppFolder, File, Folder, GrantRequest, Place,
+    PublicationReview, Usage, WriteIf, MAX_FILE, MAX_PLACES, MAX_READ_ID,
 };
 use crate::node;
 use ipfs_core::{self as core, Cid};
@@ -472,6 +472,112 @@ async fn add_under_grant(tx: u64, actions: Vec<(String, Vec<u8>)>) -> Result<()>
     Ok(())
 }
 
+/// A publication is separate from an app's storage grant. One row per
+/// signed-in account makes a superseded approval unusable. The digest
+/// also binds the exact action encoding across plugin upgrades.
+#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
+pub struct PublicationDecision {
+    review: PublicationReview,
+    chain: String,
+    created: u64,
+    digest: [u8; 32],
+    allow: Option<bool>,
+}
+table!(PublicationDecision, persistent, String, |row| row
+    .review
+    .account
+    .clone());
+
+impl PublicationDecision {
+    fn current(&self) -> bool {
+        let now = pcp::now_ms();
+        !self.chain.is_empty()
+            && self.chain == pcp::rt::chain()
+            && self.review.account == host::user()
+            && self.created <= now
+            && now - self.created < 300_000
+    }
+}
+
+fn refused_publication() -> Error {
+    Error::of(
+        kind::REFUSED,
+        "This publication is invalid, expired or already used.",
+    )
+}
+
+/// An old approval window must never be able to resolve a new request,
+/// even if the new request is otherwise identical.
+fn publication_id() -> Result<String> {
+    let mut bytes = [0u8; 16];
+    #[cfg(target_arch = "wasm32")]
+    {
+        #[link(wasm_import_module = "wasi_snapshot_preview1")]
+        extern "C" {
+            fn random_get(buffer: *mut u8, length: usize) -> i32;
+        }
+        if unsafe { random_get(bytes.as_mut_ptr(), bytes.len()) } != 0 {
+            return Err(Error::new("cannot identify this publication request"));
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        use std::io::Read;
+        std::fs::File::open("/dev/urandom")
+            .and_then(|mut f| f.read_exact(&mut bytes))
+            .map_err(|_| Error::new("cannot identify this publication request"))?;
+    }
+    let suffix: String = bytes.iter().map(|b| format!("{b:02x}")).collect();
+    Ok(format!("publish-{suffix}"))
+}
+
+async fn present_publication(id: String) -> Result<()> {
+    let _ = host::present("request", id.clone()).await;
+    Err(Error::needs_user(
+        "ipfs",
+        &id,
+        "Review this release in Files.",
+    ))
+}
+
+async fn pending_publication(id: &str) -> Result<Option<PublicationDecision>> {
+    own_view()?;
+    if host::service() != "ipfs" || host::sender() != "ipfs/view" {
+        return Err(refused_publication());
+    }
+    Ok(Table::<PublicationDecision>::new()
+        .get(&user()?)
+        .await?
+        .filter(|d| d.current() && d.review.id == id && d.allow.is_none()))
+}
+
+/// Only a fresh yes in the Files view for this caller, user, chain, CID,
+/// module count, path and exact action bytes permits a single append.
+/// Atomic compare-and-delete before yielding to another plugin prevents
+/// racing retries from consuming the same approval twice.
+async fn add_approved_publication(
+    tx: u64,
+    decision: &PublicationDecision,
+    actions: Vec<(String, Vec<u8>)>,
+) -> Result<()> {
+    if decision.allow != Some(true)
+        || !decision.current()
+        || !Table::<PublicationDecision>::new()
+            .erase_if(&decision.review.account, decision)
+            .await?
+        || !decision.current()
+    {
+        return Err(refused_publication());
+    }
+    let transaction = host::join_transaction(tx);
+    for (method, data) in actions {
+        transaction
+            .add_allowed(method, data, host::Allowed::Once)
+            .await?;
+    }
+    Ok(())
+}
+
 pub struct Apps;
 
 impl ApiHandler for Apps {
@@ -600,54 +706,114 @@ impl ApiHandler for Apps {
 
     async fn app_publish_into(
         &self,
-        tx: u64,
+        tx: Option<u64>,
         account: String,
         name: String,
         expected: [u8; 36],
+        modules: u8,
     ) -> Result<()> {
         let app = calling_app()?;
-        if host::origin() != app || user()? != account {
-            return Err(Error::of(
-                kind::REFUSED,
-                "publish from the requesting app's own page as the signed-in account",
-            ));
-        }
         let owner = app_named(&account)?;
-        let names = inside(&name)?;
-        if names.len() != 1 || names[0] != name {
-            return Err(Error::new("choose a single release folder name"));
+        let chain = pcp::rt::chain();
+        if host::service() != "ipfs"
+            || !envelope::valid_app(&app)
+            || host::origin() != app
+            || user()? != account
+            || owner.is_subaccount()
+            || chain.is_empty()
+            || modules > 2
+            || core::name_fault(&name).is_some()
+            || name.starts_with('.')
+            || name.trim() != name
+            || name.contains(['\\', ':'])
+        {
+            return Err(refused_publication());
         }
-        let path = full(&app, &names);
-        let folder = Cid::from_bytes(&expected)
+        let path = full(&app, &[name]);
+        let cid = Cid::from_bytes(&expected)
             .filter(|id| !id.is_raw() && id.digest != [0; 32] && *id != core::folder_id(&[]).0)
-            .ok_or_else(|| Error::new("choose a nonempty release folder and its exact id"))?;
-        let cid = folder.to_string();
+            .ok_or_else(refused_publication)?
+            .to_string();
+        let files: Vec<_> = (0..modules)
+            .map(|sub| ipfs_types::CodeFile {
+                sub,
+                name: ["server/service.wasm", "server/query.wasm"][sub as usize].into(),
+            })
+            .collect();
+        let actions: Vec<(String, Vec<u8>)> = vec![
+            (
+                "setPathIf".into(),
+                psio::to_pssz(&(path.clone(), cid.clone(), Some(cid.clone()))),
+            ),
+            ("deploy".into(), psio::to_pssz(&(path.clone(), files, true))),
+            ("followEntry".into(), psio::to_pssz(&(owner,))),
+        ];
+        let digest = core::sha256(&psio::to_pssz(&actions));
+        let table = Table::<PublicationDecision>::new();
+        let previous = table.get(&account).await?;
+        let mut review = PublicationReview {
+            id: String::new(),
+            app,
+            account,
+            path,
+            cid,
+            modules,
+        };
+        if let Some(old) = previous.as_ref() {
+            review.id.clone_from(&old.review.id);
+            if old.current() && old.review == review && old.digest == digest {
+                if let Some(handle) = tx {
+                    return add_approved_publication(handle, old, actions).await;
+                }
+                match old.allow {
+                    None => return present_publication(review.id).await,
+                    Some(true) => return Ok(()),
+                    Some(false) => {
+                        if !table.erase_if(&review.account, old).await? {
+                            return Err(refused_publication());
+                        }
+                        return Err(Error::of(kind::DECLINED, "Publication declined in Files."));
+                    }
+                }
+            }
+        }
+        // Never prompt while a transaction is open. Only a separate
+        // preflight can create or replace a pending request.
+        if tx.is_some() || host::user() != review.account || pcp::rt::chain() != chain {
+            return Err(refused_publication());
+        }
+        review.id = publication_id()?;
+        let decision = PublicationDecision {
+            review,
+            chain,
+            created: pcp::now_ms(),
+            allow: None,
+            digest,
+        };
+        if !table.put_if(&decision, previous.as_ref()).await? {
+            return Err(refused_publication());
+        }
+        present_publication(decision.review.id).await
+    }
 
-        // Compare with the staged folder inside the transaction. The same
-        // CID leaves its contents unchanged. deploy checks the folder type
-        // and sets /site. Only the account's code entry decides what serves.
-        // One append keeps the three actions together. An app's storage
-        // permission does not allow a site change, so ask the host to
-        // confirm them, even when the app has a standing quota.
-        host::proxy()
-            .tx_add(
-                tx,
-                vec![
-                    host::Action {
-                        method: "setPathIf".into(),
-                        data: psio::to_pssz(&(path.clone(), cid.clone(), Some(cid))),
-                    },
-                    host::Action {
-                        method: "deploy".into(),
-                        data: psio::to_pssz(&(path, Vec::<ipfs_types::CodeFile>::new(), true)),
-                    },
-                    host::Action {
-                        method: "followEntry".into(),
-                        data: psio::to_pssz(&(owner,)),
-                    },
-                ],
-            )
-            .await
+    async fn publication_request(&self, id: String) -> Result<Option<PublicationReview>> {
+        Ok(pending_publication(&id).await?.map(|d| d.review))
+    }
+
+    async fn publication_answer(&self, id: String, allow: bool) -> Result<()> {
+        let old = pending_publication(&id)
+            .await?
+            .ok_or_else(refused_publication)?;
+        let mut next = old.clone();
+        next.allow = Some(allow);
+        if !Table::<PublicationDecision>::new()
+            .put_if(&next, Some(&old))
+            .await?
+        {
+            return Err(refused_publication());
+        }
+        let _ = host::dismiss(id).await;
+        Ok(())
     }
 
     async fn app_remove_from(&self, tx: u64, path: String) -> Result<()> {

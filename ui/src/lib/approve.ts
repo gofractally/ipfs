@@ -60,3 +60,34 @@ export const answeredWords = (app: string, allow: boolean, quota: number): { tit
 /** An app's own site on this network: this host with the app's name in place of this app's. */
 export const siteOf = (app: string, location: { protocol: string; host: string }): string =>
     `${location.protocol}//${app}.${location.host.slice(location.host.indexOf(".") + 1)}/`;
+
+/** Metadata supplied by Files for one account's publication. */
+export type PublicationReview = {
+    id: string;
+    app: string;
+    account: string;
+    path: string;
+    cid: string;
+    modules: number;
+};
+
+export function publicationWords(review: PublicationReview) {
+    const changes = [
+        "Replace the public site. Keep the existing service and query code.",
+        "Replace the public site and install server/service.wasm as the account’s service.",
+        "Replace the public site and install server/service.wasm and server/query.wasm.",
+    ][review.modules];
+    if (!changes) throw Error("Unknown publication type");
+    const title: Words = [
+        { account: review.app },
+        " wants to publish a release for ",
+        { account: review.account },
+        ".",
+    ];
+    return {
+        title,
+        changes,
+        folder: [review.path, review.cid].join("\n"),
+        duration: "This approval applies once to the release shown here. It expires five minutes after the request. It grants no storage quota.",
+    };
+}

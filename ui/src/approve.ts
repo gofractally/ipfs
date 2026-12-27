@@ -1,18 +1,15 @@
-// Files' approval page: a view of the file store's client plugin. See
-// approve.html. It reads one request by the id in the address
-// (`grant_request`), shows which app asks and for how much, lets the person
-// give another amount, and tells the plugin the answer in one press
-// (`grant_answer`). Then it does nothing: the plugin tells the host the
-// request is decided, and in the dock the dock takes this frame away.
-// What it says and the amounts it takes are in ./lib/approve.ts.
+// The URL names one pending request. Files provides the complete review.
+// Publication and storage consent have separate methods and lifetimes.
 import { type ClientPluginState, account, clientPlugin } from "@psibase/common-lib";
 
 import { isUnit } from "./lib/apps";
-import { type Words, alsoWords, answeredWords, asked as askedOf, asksWords, chosen, meaningWords, siteOf, startAmount } from "./lib/approve";
+import { type PublicationReview, type Words, publicationWords, alsoWords, answeredWords, asked as askedOf, asksWords, chosen, meaningWords, siteOf, startAmount } from "./lib/approve";
 import type { GrantRequest } from "./lib/plugin";
 import { why as plainly } from "./lib/words";
 
 type Methods = {
+    publication_request: { args: { id: string }; result: PublicationReview | null };
+    publication_answer: { args: { id: string; allow: boolean }; result: null };
     grant_request: { args: { id: string }; result: GrantRequest | null };
     grant_answer: { args: { id: string; quota: number; allow: boolean }; result: null };
 };
@@ -58,15 +55,30 @@ const other = (title: Words, text: Words, act?: { label: string; run: () => void
 };
 
 let state: ClientPluginState = plugin.state();
-let asked: GrantRequest | null = null;
+type Request = GrantRequest | PublicationReview;
+let asked: Request | null = null;
 /** The request the amount in the form was put there for: it is not put again over what the person typed. */
 let filled: string | undefined;
 /** What the person answered here: said until the dock takes the page away (or, on its own host, with the way back). */
 let answered: boolean | undefined;
 let pressing = false;
 
-const drawDecide = (ask: GrantRequest) => {
+const drawDecide = (ask: Request) => {
     only("decide");
+    $("quota-controls").hidden = "modules" in ask;
+    $("quota-note").hidden = "modules" in ask;
+    if ("modules" in ask) {
+        const words = publicationWords(ask);
+        put($("asks"), words.title);
+        $("meaning").textContent = words.changes + " " + words.duration;
+        $("also").textContent = words.folder;
+        $("also").hidden = false;
+        const allow = $<HTMLButtonElement>("allow");
+        allow.textContent = "Allow this release once";
+        allow.disabled = pressing;
+        $<HTMLButtonElement>("decline").disabled = pressing;
+        return;
+    }
     put($("asks"), asksWords(ask));
     $("meaning").textContent = meaningWords(ask);
     const also = alsoWords(ask);
@@ -101,6 +113,7 @@ const drawAnswered = (ask: GrantRequest, allow: boolean, quota: number) => {
 
 let reading = 0;
 const read = async () => {
+    const mine = ++reading;
     if (state.status === "starting" || answered !== undefined) return;
     if (!id) return other(["This request is not known here"], ["Go back to the app that sent you and try again."]);
     // Nothing of a request is shown, and nothing is decided, under another account than the one it was made as.
@@ -110,16 +123,23 @@ const read = async () => {
             state.user ? ["Files is open as ", { account: state.user }, "."] : [],
             framed ? undefined : { label: state.user ? "Choose the account" : "Sign in", run: () => void (state.user ? account.switchTo() : account.signIn()) },
         );
-    const mine = ++reading;
-    let record: GrantRequest | null;
+    const publish = id.startsWith("publish-");
+    let record: Request | null;
     try {
-        record = await plugin.call("grant_request", { id });
+        record = publish
+            ? await plugin.call("publication_request", { id })
+            : await plugin.call("grant_request", { id });
     } catch (e) {
         if (mine !== reading) return;
         return other(["The request could not be read"], [why(e)], { label: "Try again", run: () => void read() });
     }
     if (mine !== reading || answered !== undefined) return;
+    if (record && (record.id !== id || ("modules" in record && record.account !== state.user))) {
+        asked = null;
+        return other(["This request has changed"], ["Return to the requesting app to start again."]);
+    }
     asked = record;
+    if (publish && !record) return other(["This release is no longer waiting"], ["Return to the requesting app to review the current release."]);
     if (!record) return other(["This was answered already"], ["Nothing is waiting for your answer here. The apps that keep files for you are in Files."], undefined, framed ? undefined : { label: "Open Files", href: "/" });
     drawDecide(record);
 };
@@ -132,7 +152,7 @@ const decide = (allow: boolean) => {
     status.textContent = "";
     // The amount matters only to a yes: a no is taken whatever is typed.
     let quota = 0;
-    if (allow) {
+    if (allow && !("modules" in deciding)) {
         const unit = $<HTMLSelectElement>("unit").value;
         const got = chosen($<HTMLInputElement>("amount").value, isUnit(unit) ? unit : "KB");
         if ("fault" in got) {
@@ -144,12 +164,19 @@ const decide = (allow: boolean) => {
     }
     pressing = true;
     drawDecide(deciding);
-    plugin
-        .call("grant_answer", { id, quota, allow })
+    const answer = "modules" in deciding
+        ? plugin.call("publication_answer", { id, allow })
+        : plugin.call("grant_answer", { id, quota, allow });
+    answer
         .then(() => {
             // Decided: the plugin has told the host. Nothing more is done here.
             answered = allow;
-            drawAnswered(deciding, allow, quota);
+            if ("modules" in deciding) {
+                other(
+                    [allow ? "One-time approval saved" : "Release declined"],
+                    ["Return to ", { account: deciding.app }, " to continue."],
+                );
+            } else drawAnswered(deciding, allow, quota);
         })
         .catch((e) => {
             status.className = "bad";
@@ -168,6 +195,7 @@ const quietly = () => void read().catch((e) => console.error("files approve:", w
 plugin.on("apps_changed", quietly);
 plugin.onSession(() => {
     asked = null;
+    only("wait");
     filled = undefined;
     answered = undefined;
     quietly();

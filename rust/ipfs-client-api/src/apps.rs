@@ -211,6 +211,17 @@ pub struct GrantRequest {
     pub used: u64,
 }
 
+/// The exact publication proposed, readable only by the Files view.
+#[derive(Debug, Clone, Default, PartialEq, Eq, PsszPack, PsszUnpack, ToPsszSchema, JsonText)]
+pub struct PublicationReview {
+    pub id: String,
+    pub app: String,
+    pub account: String,
+    pub path: String,
+    pub cid: String,
+    pub modules: u8,
+}
+
 interface! {
     pub trait Api = "ipfs.apps" {
         // ---- for another app's plugin: the caller is the app ----
@@ -265,16 +276,13 @@ interface! {
         /// the file's content id in binary (`ID_BYTES`: what
         /// `ipfs_core::Cid::to_bytes` gives and `Cid::from_bytes` reads).
         fn app_write_into(tx: u64, path: String, bytes: Vec<u8>) -> [u8; 36];
-        /// Add the Files part of a page publication to the calling app's
-        /// open transaction. The signed-in account must be the owner.
-        /// The release is one nonempty folder named `name` in the app's
-        /// own storage. Pass its binary folder CID, including the codec.
-        /// The opener obtains Accounts' publish_into for that same digest
-        /// first. Files checks the staged CID at execution, adopts the
-        /// folder as /site without installing code and follows the entry.
-        /// The host must confirm these actions. A storage quota never
-        /// authorizes publication. Only the opener may submit.
-        fn app_publish_into(tx: u64, account: String, name: String, expected: [u8; 36]);
+        /// Preflight a release with tx = None. Only the requesting plugin
+        /// on its own page may publish as the signed-in owner. Files asks
+        /// once for this exact folder and module count. After approval,
+        /// join the caller's transaction with Some(handle) within five
+        /// minutes. Modules are pages only (0), service (1), or service
+        /// and query (2). A storage grant never permits deployment.
+        fn app_publish_into(tx: Option<u64>, account: String, name: String, expected: [u8; 36], modules: u8);
         /// As `app_remove`, as part of a transaction the calling plugin
         /// opened. Refused, with nothing added, where the app has no grant
         /// (the chain would refuse the action, and the transaction with it).
@@ -338,6 +346,10 @@ interface! {
         fn grant_request(id: String) -> Option<GrantRequest>;
         /// The user's answer: `allow` with the quota they chose, or no.
         fn grant_answer(id: String, quota: u64, allow: bool);
+        /// Read a pending publication. A decided or stale request is absent.
+        fn publication_request(id: String) -> Option<PublicationReview>;
+        /// Allow or decline this exact release once in Files.
+        fn publication_answer(id: String, allow: bool);
     }
 }
 

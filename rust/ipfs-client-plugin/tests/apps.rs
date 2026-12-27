@@ -31,6 +31,8 @@ const VIEW: &str = "ipfs/view";
 #[derive(Default)]
 struct Host {
     store: Store,
+    /// Consume a decision between its read and a checked erase.
+    race_publication: bool,
     chunks: BTreeMap<Digest, Vec<u8>>,
     /// alice's files by full path: the content id.
     files: BTreeMap<String, String>,
@@ -420,6 +422,11 @@ impl Host {
                     }
                     "table_apply" => {
                         let a: args::table_apply = psio::from_pssz(&envelope.body).unwrap();
+                        if self.race_publication && a.writes.iter().any(|w| w.value.is_none()) {
+                            self.race_publication = false;
+                            assert!(a.writes.iter().all(|w| w.check && w.expect.is_some()));
+                            assert!(self.store.apply(&a.writes));
+                        }
                         psio::to_pssz(&self.store.apply(&a.writes))
                     }
                     "read" | "read_at" => {
@@ -1076,65 +1083,200 @@ fn the_networks_default_grant_needs_no_question_and_the_apps_list_shows_and_ends
         .contains("needs-user"));
 }
 
-#[test]
-fn publication_keeps_the_exact_folder_and_never_uses_a_storage_grant() {
-    use psibase::{services::ipfs, ServiceWrapper};
+fn publication(tx: Option<u64>, owner: &str, name: &str, cid: [u8; 36], modules: u8) -> Vec<u8> {
+    psio::to_pssz(&(tx, owner.to_string(), name.to_string(), cid, modules))
+}
 
-    let mut host = Host::start();
-    host.grants.insert("pside".into(), 10000);
-    let cid = Cid::node([9; 32]);
-    let account = AccountNumber::from_exact("alice").unwrap();
-    let path = "/apps/pside/build-1".to_string();
-    host.app(
-        "pside",
-        "app_publish_into",
-        psio::to_pssz(&(
-            7_u64,
-            "alice".to_string(),
-            "build-1".to_string(),
-            cid.to_bytes(),
-        )),
-    )
-    .unwrap();
-    let id = cid.to_string();
-    let actions = [
-        ipfs::Wrapper::pack().setPathIf(path.clone(), id.clone(), Some(id)),
-        ipfs::Wrapper::pack().deploy(path, vec![], true),
-        ipfs::Wrapper::pack().followEntry(account),
-    ];
-    assert_eq!(host.joined.len(), actions.len());
-    for (((handle, how, actual), expected), method) in
-        host.joined
-            .iter()
-            .zip(actions)
-            .zip(["setPathIf", "deploy", "followEntry"])
-    {
-        assert_eq!((*handle, *how), (7, 0));
-        assert_eq!(actual.method, method);
-        assert_eq!(actual.data, expected.rawData);
+fn request_publication(host: &mut Host, cid: [u8; 36], modules: u8) -> String {
+    let err = host
+        .app(
+            "pside",
+            "app_publish_into",
+            publication(None, "alice", "build-1", cid, modules),
+        )
+        .unwrap_err();
+    assert!(err.contains("needs-user"), "{err}");
+    let (route, id) = host.presented.last().unwrap();
+    assert_eq!(route, "request");
+    assert!(id.starts_with("publish-"));
+    id.clone()
+}
+
+#[test]
+fn publication_preflight_is_exact_and_spent_once_only_when_joining() {
+    use psibase::{services::ipfs, ServiceWrapper};
+    for modules in [0, 1, 2] {
+        let mut host = Host::start();
+        host.grants.insert("pside".into(), 10000);
+        let cid = Cid::node([9; 32]);
+        let account = AccountNumber::from_exact("alice").unwrap();
+        let path = "/apps/pside/build-1".to_string();
+        let params = |tx| publication(tx, "alice", "build-1", cid.to_bytes(), modules);
+        host.app("pside", "app_publish_into", params(Some(7)))
+            .unwrap_err();
+        assert!(host.presented.is_empty());
+        let id = request_publication(&mut host, cid.to_bytes(), modules);
+        host.app("pside", "app_publish_into", params(Some(7)))
+            .unwrap_err();
+        let body = psio::to_pssz(&(id.clone(),));
+        let review: Option<files_api::PublicationReview> =
+            psio::from_pssz(&host.view("publication_request", body.clone()).unwrap()).unwrap();
+        let review = review.unwrap();
+        assert_eq!(review.id, id);
+        assert_eq!(review.app, "pside");
+        assert_eq!(review.account, "alice");
+        assert_eq!(review.path, path);
+        assert_eq!(review.cid, cid.to_string());
+        assert_eq!(review.modules, modules);
+        for (caller, origin) in [("pside", "pside"), ("pside/view", "ipfs"), (VIEW, "pside")] {
+            host.call_from(caller, origin, "publication_request", body.clone())
+                .unwrap_err();
+            host.call_from(
+                caller,
+                origin,
+                "publication_answer",
+                psio::to_pssz(&(id.clone(), true)),
+            )
+            .unwrap_err();
+        }
+        host.view("publication_answer", psio::to_pssz(&(id.clone(), true)))
+            .unwrap();
+        assert_eq!(host.dismissed, [id.clone()]);
+        host.view("publication_answer", psio::to_pssz(&(id.clone(), true)))
+            .unwrap_err();
+        // Preflight can be repeated while another app confirms its part.
+        host.app("pside", "app_publish_into", params(None)).unwrap();
+        host.app("pside", "app_publish_into", params(None)).unwrap();
+        assert_eq!(host.presented.len(), 1);
+        for body in [
+            publication(Some(7), "alice", "build-2", cid.to_bytes(), modules),
+            publication(
+                Some(7),
+                "alice",
+                "build-1",
+                Cid::node([8; 32]).to_bytes(),
+                modules,
+            ),
+            publication(
+                Some(7),
+                "alice",
+                "build-1",
+                cid.to_bytes(),
+                (modules + 1) % 3,
+            ),
+        ] {
+            host.app("pside", "app_publish_into", body).unwrap_err();
+        }
+        host.app("other", "app_publish_into", params(Some(7)))
+            .unwrap_err();
+        host.call_from("pside", "other", "app_publish_into", params(Some(7)))
+            .unwrap_err();
+        assert!(host.joined.is_empty());
+        host.app("pside", "app_publish_into", params(Some(7)))
+            .unwrap();
+        host.app("pside", "app_publish_into", params(Some(8)))
+            .unwrap_err();
+        let id = cid.to_string();
+        let files = (0..modules)
+            .map(|sub| ipfs::CodeFile {
+                sub,
+                name: ["server/service.wasm", "server/query.wasm"][sub as usize].into(),
+            })
+            .collect();
+        let actions = [
+            ipfs::Wrapper::pack().setPathIf(path.clone(), id.clone(), Some(id)),
+            ipfs::Wrapper::pack().deploy(path, files, true),
+            ipfs::Wrapper::pack().followEntry(account),
+        ];
+        assert_eq!(host.joined.len(), actions.len());
+        for (((handle, how, actual), expected), method) in
+            host.joined
+                .iter()
+                .zip(actions)
+                .zip(["setPathIf", "deploy", "followEntry"])
+        {
+            assert_eq!((*handle, *how), (7, 1));
+            assert_eq!(actual.method, method);
+            assert_eq!(actual.data, expected.rawData);
+        }
+        assert!(host.submitted.is_empty());
     }
+}
+
+#[test]
+fn declined_replaced_and_expired_publications_do_not_authorize_any_action() {
+    let mut host = Host::start();
+    let cid = Cid::node([8; 32]).to_bytes();
+    let first = request_publication(&mut host, cid, 1);
+    let second = request_publication(&mut host, cid, 2);
+    assert_ne!(first, second);
+    host.view("publication_answer", psio::to_pssz(&(first, true)))
+        .unwrap_err();
+    host.view("publication_answer", psio::to_pssz(&(second, false)))
+        .unwrap();
+    let params = |tx| publication(tx, "alice", "build-1", cid, 2);
+    host.app("pside", "app_publish_into", params(Some(7)))
+        .unwrap_err();
+    assert!(host
+        .app("pside", "app_publish_into", params(None))
+        .unwrap_err()
+        .contains("declined"));
+    let third = request_publication(&mut host, cid, 2);
+    broker::advance(300_000);
+    host.view("publication_answer", psio::to_pssz(&(third, true)))
+        .unwrap_err();
+    let fresh = request_publication(&mut host, cid, 2);
+    host.view("publication_answer", psio::to_pssz(&(fresh, true)))
+        .unwrap();
+    broker::advance(299_999);
+    host.app("pside", "app_publish_into", params(None)).unwrap();
+    broker::advance(1);
+    host.app("pside", "app_publish_into", params(Some(7)))
+        .unwrap_err();
+    assert!(host.joined.is_empty());
     assert!(host.submitted.is_empty());
 }
 
 #[test]
-fn refused_publications_add_nothing_to_the_open_transaction() {
+fn publication_approval_does_not_cross_a_chain_or_survive_a_competing_consumer() {
+    let mut host = Host::start();
+    let cid = Cid::node([5; 32]).to_bytes();
+    let id = request_publication(&mut host, cid, 1);
+    host.view("publication_answer", psio::to_pssz(&(id, true)))
+        .unwrap();
+    let params = || publication(Some(8), "alice", "build-1", cid, 1);
+    broker::login(plugin, "alice", "ipfs", "different");
+    host.serve(None);
+    host.app("pside", "app_publish_into", params()).unwrap_err();
+    broker::login(plugin, "alice", "ipfs", "c0ffee");
+    host.serve(None);
+    host.race_publication = true;
+    host.app("pside", "app_publish_into", params()).unwrap_err();
+    assert!(!host.race_publication);
+    host.app("pside", "app_publish_into", params()).unwrap_err();
+    assert!(host.joined.is_empty());
+}
+
+#[test]
+fn refused_publications_add_nothing_and_never_ask_for_consent() {
     let mut host = Host::start();
     let cid = Cid::node([9; 32]).to_bytes();
-    for (sender, origin, account, folder, id) in [
-        ("pside/view", "pside", "alice", "build", cid),
-        ("pside", "other", "alice", "build", cid),
-        ("pside", "pside", "bob", "build", cid),
-        ("pside", "pside", "alice", "/build", cid),
-        ("pside", "pside", "alice", "a/b", cid),
-        ("pside", "pside", "alice", "..", cid),
-        ("pside", "pside", "alice", "", cid),
-        ("pside", "pside", "alice", "build", [0; 36]),
+    for (sender, origin, account, folder, id, modules) in [
+        ("pside/view", "pside", "alice", "build", cid, 0),
+        ("pside", "other", "alice", "build", cid, 0),
+        ("pside", "pside", "bob", "build", cid, 0),
+        ("pside", "pside", "alice", "/build", cid, 0),
+        ("pside", "pside", "alice", "a/b", cid, 0),
+        ("pside", "pside", "alice", "..", cid, 0),
+        ("pside", "pside", "alice", "", cid, 0),
+        ("pside", "pside", "alice", "build", [0; 36], 0),
         (
             "pside",
             "pside",
             "alice",
             "build",
             Cid::node([0; 32]).to_bytes(),
+            0,
         ),
         (
             "pside",
@@ -1142,6 +1284,7 @@ fn refused_publications_add_nothing_to_the_open_transaction() {
             "alice",
             "build",
             Cid::raw([9; 32]).to_bytes(),
+            0,
         ),
         (
             "pside",
@@ -1149,18 +1292,22 @@ fn refused_publications_add_nothing_to_the_open_transaction() {
             "alice",
             "build",
             core::folder_id(&[]).0.to_bytes(),
+            0,
         ),
+        ("pside", "pside", "alice", "build", cid, 3),
+        ("pside", "pside", "alice", "build", cid, 255),
     ] {
         host.call_from(
             sender,
             origin,
             "app_publish_into",
-            psio::to_pssz(&(7_u64, account.to_string(), folder.to_string(), id)),
+            publication(None, account, folder, id, modules),
         )
         .unwrap_err();
-        assert!(host.joined.is_empty());
-        assert!(host.submitted.is_empty());
     }
+    assert!(host.presented.is_empty());
+    assert!(host.joined.is_empty());
+    assert!(host.submitted.is_empty());
 }
 
 /// `Allowed::Standing`, as hosts read it.
