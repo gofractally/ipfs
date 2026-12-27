@@ -31,6 +31,64 @@
         "name": "@1",
         "type": {
           "value": {
+            "Int": {
+              "bits": 8,
+              "isSigned": false
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@2",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "vmVersion",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@1"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@3",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@4",
+        "type": {
+          "value": {
             "Object": {
               "members": [
                 {
@@ -45,11 +103,22 @@
                   "attributes": []
                 },
                 {
+                  "name": "codeHash",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
                   "name": "vmType",
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@4"
+                        "type": "@1"
                       }
                     }
                   },
@@ -60,18 +129,7 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@4"
-                      }
-                    }
-                  },
-                  "attributes": []
-                },
-                {
-                  "name": "code",
-                  "type": {
-                    "value": {
-                      "Type": {
-                        "type": "@5"
+                        "type": "@1"
                       }
                     }
                   },
@@ -103,7 +161,7 @@
                         "type": {
                           "value": {
                             "Type": {
-                              "type": "@3"
+                              "type": "@6"
                             }
                           }
                         },
@@ -126,110 +184,12 @@
         "attributes": []
       },
       {
-        "name": "@3",
+        "name": "@6",
         "type": {
           "value": {
             "Int": {
               "bits": 64,
               "isSigned": false
-            }
-          }
-        },
-        "attributes": []
-      },
-      {
-        "name": "@4",
-        "type": {
-          "value": {
-            "Int": {
-              "bits": 8,
-              "isSigned": false
-            }
-          }
-        },
-        "attributes": []
-      },
-      {
-        "name": "@5",
-        "type": {
-          "value": {
-            "Custom": {
-              "type": {
-                "value": {
-                  "List": {
-                    "type": {
-                      "value": {
-                        "Type": {
-                          "type": "@4"
-                        }
-                      }
-                    }
-                  }
-                }
-              },
-              "id": "hex"
-            }
-          }
-        },
-        "attributes": []
-      },
-      {
-        "name": "@6",
-        "type": {
-          "value": {
-            "Object": {
-              "members": [
-                {
-                  "name": "service",
-                  "type": {
-                    "value": {
-                      "Type": {
-                        "type": "AccountNumber"
-                      }
-                    }
-                  },
-                  "attributes": []
-                },
-                {
-                  "name": "codeHash",
-                  "type": {
-                    "value": {
-                      "Type": {
-                        "type": "@7"
-                      }
-                    }
-                  },
-                  "attributes": []
-                },
-                {
-                  "name": "vmType",
-                  "type": {
-                    "value": {
-                      "Type": {
-                        "type": "@4"
-                      }
-                    }
-                  },
-                  "attributes": []
-                },
-                {
-                  "name": "vmVersion",
-                  "type": {
-                    "value": {
-                      "Type": {
-                        "type": "@4"
-                      }
-                    }
-                  },
-                  "attributes": []
-                }
-              ],
-              "attributes": [
-                {
-                  "name": "tuple",
-                  "value": "named"
-                }
-              ]
             }
           }
         },
@@ -246,7 +206,7 @@
                     "type": {
                       "value": {
                         "Type": {
-                          "type": "@4"
+                          "type": "@1"
                         }
                       }
                     },
@@ -278,22 +238,11 @@
                   "attributes": []
                 },
                 {
-                  "name": "id",
-                  "type": {
-                    "value": {
-                      "Type": {
-                        "type": "@3"
-                      }
-                    }
-                  },
-                  "attributes": []
-                },
-                {
                   "name": "vmType",
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@4"
+                        "type": "@1"
                       }
                     }
                   },
@@ -304,7 +253,18 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@4"
+                        "type": "@1"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "inflatedSize",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@9"
                       }
                     }
                   },
@@ -315,7 +275,7 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@5"
+                        "type": "@10"
                       }
                     }
                   },
@@ -337,6 +297,42 @@
         "name": "@9",
         "type": {
           "value": {
+            "Int": {
+              "bits": 32,
+              "isSigned": false
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@10",
+        "type": {
+          "value": {
+            "Custom": {
+              "type": {
+                "value": {
+                  "List": {
+                    "type": {
+                      "value": {
+                        "Type": {
+                          "type": "@1"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "id": "hex"
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@11",
+        "type": {
+          "value": {
             "Object": {
               "members": [
                 {
@@ -355,7 +351,51 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@3"
+                        "type": "@6"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "vmType",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@1"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "vmVersion",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@1"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "inflatedSize",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@9"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "code",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@10"
                       }
                     }
                   },
@@ -374,7 +414,47 @@
         "attributes": []
       },
       {
-        "name": "@10",
+        "name": "@12",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "service",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "id",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@6"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@13",
         "type": {
           "value": {
             "Object": {
@@ -395,7 +475,7 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@3"
+                        "type": "@6"
                       }
                     }
                   },
@@ -406,7 +486,7 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@4"
+                        "type": "@1"
                       }
                     }
                   },
@@ -417,7 +497,7 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@4"
+                        "type": "@1"
                       }
                     }
                   },
@@ -447,7 +527,211 @@
         "attributes": []
       },
       {
-        "name": "@11",
+        "name": "@14",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "codeHash",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "vmType",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@1"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "vmVersion",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@1"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@15",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "codeHash",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "vmType",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@1"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "vmVersion",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@1"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@16",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "account",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "kind",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@1"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "hash",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@17",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "account",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "kind",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@1"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "hash",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                }
+              ],
+              "attributes": [
+                {
+                  "name": "tuple",
+                  "value": "named"
+                }
+              ]
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "@18",
         "type": {
           "value": {
             "Object": {
@@ -468,7 +752,7 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@3"
+                        "type": "@6"
                       }
                     }
                   },
@@ -487,57 +771,11 @@
         "attributes": []
       },
       {
-        "name": "@12",
+        "name": "@19",
         "type": {
           "value": {
             "Object": {
               "members": [],
-              "attributes": [
-                {
-                  "name": "tuple",
-                  "value": "named"
-                }
-              ]
-            }
-          }
-        },
-        "attributes": []
-      },
-      {
-        "name": "@13",
-        "type": {
-          "value": {
-            "Object": {
-              "members": [],
-              "attributes": [
-                {
-                  "name": "tuple",
-                  "value": "named"
-                }
-              ]
-            }
-          }
-        },
-        "attributes": []
-      },
-      {
-        "name": "@14",
-        "type": {
-          "value": {
-            "Object": {
-              "members": [
-                {
-                  "name": "vmVersion",
-                  "type": {
-                    "value": {
-                      "Type": {
-                        "type": "@4"
-                      }
-                    }
-                  },
-                  "attributes": []
-                }
-              ],
               "attributes": [
                 {
                   "name": "tuple",
@@ -571,7 +809,7 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@4"
+                        "type": "@1"
                       }
                     }
                   },
@@ -582,7 +820,18 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@4"
+                        "type": "@1"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "inflatedSize",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@9"
                       }
                     }
                   },
@@ -593,7 +842,7 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@16"
+                        "type": "@9"
                       }
                     }
                   },
@@ -601,18 +850,6 @@
                 }
               ],
               "attributes": []
-            }
-          }
-        },
-        "attributes": []
-      },
-      {
-        "name": "@16",
-        "type": {
-          "value": {
-            "Int": {
-              "bits": 32,
-              "isSigned": false
             }
           }
         },
@@ -651,7 +888,7 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@3"
+                        "type": "@6"
                       }
                     }
                   },
@@ -673,7 +910,7 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@4"
+                        "type": "@1"
                       }
                     }
                   },
@@ -684,7 +921,7 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@4"
+                        "type": "@1"
                       }
                     }
                   },
@@ -708,7 +945,7 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@3"
+                        "type": "@6"
                       }
                     }
                   },
@@ -732,16 +969,68 @@
                   "type": {
                     "value": {
                       "Type": {
-                        "type": "@4"
+                        "type": "@1"
                       }
                     }
                   },
-                  "attributes": [
-                    {
-                      "name": "default",
-                      "value": "1"
+                  "attributes": []
+                }
+              ],
+              "attributes": []
+            }
+          }
+        },
+        "attributes": []
+      },
+      {
+        "name": "CodeHoldRow",
+        "type": {
+          "value": {
+            "Object": {
+              "members": [
+                {
+                  "name": "holder",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "AccountNumber"
+                      }
                     }
-                  ]
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "codeHash",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@7"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "vmType",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@1"
+                      }
+                    }
+                  },
+                  "attributes": []
+                },
+                {
+                  "name": "vmVersion",
+                  "type": {
+                    "value": {
+                      "Type": {
+                        "type": "@1"
+                      }
+                    }
+                  },
+                  "attributes": []
                 }
               ],
               "attributes": []
@@ -758,7 +1047,17 @@
       "params": {
         "value": {
           "Type": {
-            "type": "@6"
+            "type": "@4"
+          }
+        }
+      },
+      "result": null
+    },
+    "authEntry": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@16"
           }
         }
       },
@@ -768,49 +1067,19 @@
       "params": {
         "value": {
           "Type": {
-            "type": "@13"
+            "type": "@0"
           }
         }
       },
       "result": {
         "value": {
           "Type": {
-            "type": "@4"
+            "type": "@1"
           }
         }
       }
     },
-    "init": {
-      "params": {
-        "value": {
-          "Type": {
-            "type": "@0"
-          }
-        }
-      },
-      "result": null
-    },
-    "setCode": {
-      "params": {
-        "value": {
-          "Type": {
-            "type": "@1"
-          }
-        }
-      },
-      "result": null
-    },
-    "setCodeStaged": {
-      "params": {
-        "value": {
-          "Type": {
-            "type": "@10"
-          }
-        }
-      },
-      "result": null
-    },
-    "setDefaultVmVersion": {
+    "holdCode": {
       "params": {
         "value": {
           "Type": {
@@ -820,17 +1089,27 @@
       },
       "result": null
     },
-    "setFlags": {
+    "init": {
       "params": {
         "value": {
           "Type": {
-            "type": "@11"
+            "type": "@3"
           }
         }
       },
       "result": null
     },
-    "stageCode": {
+    "releaseCode": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@15"
+          }
+        }
+      },
+      "result": null
+    },
+    "setCode": {
       "params": {
         "value": {
           "Type": {
@@ -840,11 +1119,61 @@
       },
       "result": null
     },
+    "setCodeStaged": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@13"
+          }
+        }
+      },
+      "result": null
+    },
+    "setDefaultVmVersion": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@2"
+          }
+        }
+      },
+      "result": null
+    },
+    "setEntry": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@17"
+          }
+        }
+      },
+      "result": null
+    },
+    "setFlags": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@18"
+          }
+        }
+      },
+      "result": null
+    },
+    "stageCode": {
+      "params": {
+        "value": {
+          "Type": {
+            "type": "@11"
+          }
+        }
+      },
+      "result": null
+    },
     "unstageCode": {
       "params": {
         "value": {
           "Type": {
-            "type": "@9"
+            "type": "@12"
           }
         }
       },
@@ -854,14 +1183,14 @@
       "params": {
         "value": {
           "Type": {
-            "type": "@12"
+            "type": "@19"
           }
         }
       },
       "result": {
         "value": {
           "Type": {
-            "type": "@3"
+            "type": "@6"
           }
         }
       }
@@ -969,6 +1298,49 @@
         },
         "indexes": [
           []
+        ]
+      },
+      {
+        "name": "CodeHoldTable",
+        "table": 4,
+        "type": {
+          "value": {
+            "Type": {
+              "type": "CodeHoldRow"
+            }
+          }
+        },
+        "indexes": [
+          [
+            {
+              "path": [
+                0
+              ],
+              "transform": null,
+              "type": null
+            },
+            {
+              "path": [
+                1
+              ],
+              "transform": null,
+              "type": null
+            },
+            {
+              "path": [
+                2
+              ],
+              "transform": null,
+              "type": null
+            },
+            {
+              "path": [
+                3
+              ],
+              "transform": null,
+              "type": null
+            }
+          ]
         ]
       }
     ]

@@ -26,10 +26,17 @@ fn cp() {}
 /// @brief Install code or site content from a directory in the caller's files.
 /// @param folder Directory in the owner's file tree.
 /// @param code Code files with the destination service numbers.
-/// @param site Publish the directory as a site when enabled.
+/// @param site Set the owner’s /site path to this directory when enabled. The account’s publication entry controls what is served.
 /// @auth The account changing its own files.
 /// @return Subaccount numbers updated by this deployment.
 fn deploy() {}
+
+/// @action followEntry
+/// @brief Retain the folder named in the account’s publication entry, or release the prior hold if the entry was cleared. A missing folder rejects the transaction.
+/// @param account Account whose current publication entry to follow.
+/// @auth Any caller. Only the account's authorized transaction can change the entry.
+/// @return No return value.
+fn followEntry() {}
 
 /// @action grant
 /// @brief Set the space an application can use in the caller's files.
@@ -88,15 +95,6 @@ fn putChunks() {}
 /// @auth Any caller.
 /// @return Content identifier of the directory.
 fn putFolder() {}
-
-/// @action releaseSite
-/// @brief Publish exactly the staged directory approved for release.
-/// @param owner Publisher who owns the staged site.
-/// @param folder Directory in the owner's file tree.
-/// @param expected Exact expected directory CID.
-/// @auth The App Store service.
-/// @return No return value.
-fn releaseSite() {}
 
 /// @action revoke
 /// @brief End an app's permission to write without deleting its files.

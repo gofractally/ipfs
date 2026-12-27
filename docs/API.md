@@ -16,3 +16,15 @@ File operations use GraphQL text at `/graphql` as described by the linked schema
 ## Changing the interface
 
 Update the Rust implementation and the matching action annotations. Document who may call each action, each argument and the result. Regenerate affected client queries and update their tests. Check service schemas and imported dependencies before publishing a new revision.
+
+## Follow the account’s publication entry
+
+An account chooses the folder served at its address through `setcode.setEntry`. Files retains that folder through `followEntry(account)`. Any caller may ask Files to synchronize the hold with the account’s existing entry. The action cannot select a different folder or override who controls the entry. A missing folder rejects the transaction. Clearing the entry and following it releases the publication hold.
+
+The [Files client plugin](../rust/ipfs-client-api/src/apps.rs) exposes `app_publish_into(tx, account, name, expected)` for a release already reviewed by Accounts. Use the same signed-in owner, single release folder name and 36-byte CID as the plan. Files derives `/apps/<app>/<name>` from the calling plugin and requires the app’s own page. It appends these actions to the caller’s transaction in order.
+
+1. `setPathIf(path, cid, Some(cid))` checks the staged folder still names exactly that content. A different folder aborts the release.
+2. `deploy(path, [], true)` verifies the folder and updates the owner’s `/site` path. This step installs no code.
+3. `followEntry(account)` holds the folder chosen through the owner’s publication entry.
+
+Files submits nothing independently. An app’s storage quota cannot authorize these actions. If a later App Store action fails, the chain restores the prior site and publication hold together with the prior code and schemas. The staged folder remains in the app’s files.

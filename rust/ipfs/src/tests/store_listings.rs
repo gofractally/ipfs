@@ -55,7 +55,7 @@ fn cards(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
 
 /// The apps of the production set whose packages carry a listing, each
 /// under the name the dock gives it (rust/psibase_client_plugin/apps.txt:
-/// `ipfs` is "Files", `tokens` is "Tokens"). `tokens`, `ipfs` and `vserver`
+/// `ipfs` is "Files", `tokens` is "Wallet"). `tokens`, `ipfs` and `vserver`
 /// are listed by the AppStore package's scripts, sent as
 /// those accounts: their packages cannot name the store (STORE.md).
 /// Not `profiles`: its pages are kept in `sites`, and the store lists an
@@ -79,7 +79,7 @@ const PRODUCTION: [(&str, &str); 16] = [
     ("mail", "Mail"),
     ("mining", "Mining"),
     ("teams", "Teams"),
-    ("tokens", "Tokens"),
+    ("tokens", "Wallet"),
     ("verify-384", "P-384 keys"),
     ("vserver", "Resources"),
 ];

@@ -1126,6 +1126,99 @@ pub fn ensure_folder(sender: AccountNumber, path: &str) {
     }
 }
 
+// ---- what is published: the folder an account's code entry names ----
+
+/// The folder `account`'s code entry of the kind `psibase::SITE_KIND`
+/// names: the hash of that entry in the node's row of the account's code
+/// entries (native table 34), read by the account's key, one read. None:
+/// the account has no such entry. A row that is there is held to its
+/// canonical form by the one check there is (`CodeEntriesRow::canonical`);
+/// nothing is built on a row that is not in it, and the words are the
+/// rule's.
+pub fn site_entry(account: AccountNumber) -> Option<Checksum256> {
+    let key = psio::to_key(&psibase::code_entries_key(account));
+    let native = KvHandle::new(DbId::Native, &[], KvMode::Read);
+    let row = psibase::kv_get_bytes(&native, &key)?;
+    match psibase::CodeEntriesRow::canonical(&key, &row) {
+        Ok(row) => row.entry(psibase::SITE_KIND).copied(),
+        Err(why) => fail(&why.to_string()),
+    }
+}
+
+/// The folder the store holds as `account`'s published pages (its
+/// `Published` row): one read.
+pub fn published_of(service: AccountNumber, account: AccountNumber) -> Option<Checksum256> {
+    PublishedTable::with_service(service)
+        .get_index_pk()
+        .get(&account)
+        .map(|row| row.folder)
+}
+
+/// What an account's own address is answered from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Site {
+    /// The account has no entry of pages and the store holds nothing for
+    /// it: it has no pages here.
+    None,
+    /// The store holds as published exactly the folder the account's
+    /// entry names: this folder, and no other, is served.
+    Folder(Checksum256),
+    /// The entry and what the store holds differ: nothing is published,
+    /// and this is why (`crate::NOT_PUBLISHED` goes before it).
+    Differs(&'static str),
+}
+
+/// THE RULE OF WHAT IS SERVED AS AN ACCOUNT'S PAGES (lib.rs, "WHAT IS
+/// PUBLISHED"), the one place it is decided: from the account's entry and
+/// the store's `Published` row, both read here, two reads. No path of the
+/// account's files is looked at.
+pub fn site_of(service: AccountNumber, account: AccountNumber) -> Site {
+    match (site_entry(account), published_of(service, account)) {
+        (None, None) => Site::None,
+        (Some(named), Some(held)) if named == held => Site::Folder(named),
+        (Some(_), _) => Site::Differs(crate::ENTRY_FOLDER_NOT_HELD),
+        (None, Some(_)) => Site::Differs(crate::ENTRY_NAMES_NO_PAGES),
+    }
+}
+
+/// `followEntry`: the store agrees with the account's entry, or refuses
+/// and changes nothing.
+pub fn follow_entry(account: AccountNumber) {
+    let named = site_entry(account);
+    let table = PublishedTable::new();
+    let held = table.get_index_pk().get(&account).map(|row| row.folder);
+    if named == held {
+        return;
+    }
+    match named {
+        Some(folder) => {
+            // One more holder of the folder the entry names, which must be
+            // a folder the store has whole: its row, with no release begun
+            // (one that only waits to be released is whole, and is taken
+            // back). The hash of a file's node, or of nothing stored, is no
+            // such folder.
+            let folders = FolderTable::new();
+            let Some(mut row) = folders
+                .get_index_pk()
+                .get(&folder)
+                .filter(|row| !row.releasing)
+            else {
+                fail(crate::ENTRY_FOLDER_NOT_HELD)
+            };
+            row.refs += 1;
+            folders.put(&row).unwrap();
+            table.put(&Published { account, folder }).unwrap();
+        }
+        None => table.erase(&account),
+    }
+    // The folder held before: this one hold ends. It is released only if
+    // nothing else names it.
+    if let Some(old) = held {
+        drop_ref(&Cid::node(old));
+        collect(INLINE_STEPS);
+    }
+}
+
 // ---- an app: a folder's code files and its site, in one action ----
 
 /// The hash of the code `account` runs; all zeros: none.
@@ -1156,16 +1249,20 @@ fn code_chunk(name: &str, hash: &Checksum256) -> Vec<u8> {
     }
 }
 
-/// The code file `entry` if it is not what `current` names: its bytes and
-/// their sha-256, which is the hash `setCode` records. None: the account
-/// runs it already.
+/// The code file `entry` as the code `setCode` takes, if it is not what
+/// `current` names: the code and the size it inflates to. None: the
+/// account runs it already.
 ///
-/// A file of one chunk is named by the sha-256 of its bytes, so it is
-/// compared without a read. A larger file is named by its tree: its
-/// chunks are read and hashed to compare. (Compressed code, #2480, changes
-/// this: a file's id is then of the compressed bytes, and what is compared
-/// must be what `setCode` records for compressed code.)
-fn changed_code(entry: &Entry, current: &Checksum256) -> Option<(Vec<u8>, Checksum256)> {
+/// Code is stored as one Brotli stream whose uploader states what it
+/// inflates to (doc/consensus/claims.md, section 5). A folder holds the
+/// module as it was compiled, so the stream is made here WITHOUT
+/// compressing (`psibase::code_not_compressed`: no compressor runs in a
+/// transaction), and the hash `setCode` records, and the account consents
+/// to with `authCode`, is of that stream. The file is read and hashed to
+/// compare, whatever its size. (A folder that holds its code compressed
+/// is the app half of gofractally/psibase#2480: the file's id is then
+/// what `setCode` records, and it is compared without a read.)
+fn changed_code(entry: &Entry, current: &Checksum256) -> Option<(Vec<u8>, u32)> {
     let name = &entry.name;
     require(
         entry.kind == FILE,
@@ -1175,31 +1272,35 @@ fn changed_code(entry: &Entry, current: &Checksum256) -> Option<(Vec<u8>, Checks
         entry.encoding == core::PLAIN,
         &format!("the code file {name} is stored compressed: code is stored as it is"),
     );
-    if entry.cid.is_raw() {
-        if entry.cid.digest == *current {
-            return None;
+    let module = if entry.cid.is_raw() {
+        code_chunk(name, &entry.cid.digest)
+    } else {
+        let node = NodeTable::read().get_index_pk().get(&entry.cid.digest);
+        require(
+            node.is_some_and(|node| node.depth == 1),
+            &format!("the code file {name} is larger than one node of chunks"),
+        );
+        let Some(links) = node_links(Wrapper::SERVICE, &entry.cid.digest) else {
+            fail(&format!("the code file {name} is not stored whole"))
+        };
+        let mut bytes = Vec::new();
+        for link in &links {
+            bytes.extend_from_slice(&code_chunk(name, link));
         }
-        let bytes = code_chunk(name, &entry.cid.digest);
-        require(!bytes.is_empty(), &format!("the code file {name} is empty"));
-        return Some((bytes, entry.cid.digest));
-    }
-    let node = NodeTable::read().get_index_pk().get(&entry.cid.digest);
-    require(
-        node.is_some_and(|node| node.depth == 1),
-        &format!("the code file {name} is larger than one node of chunks"),
-    );
-    let Some(links) = node_links(Wrapper::SERVICE, &entry.cid.digest) else {
-        fail(&format!("the code file {name} is not stored whole"))
+        bytes
     };
-    let mut bytes = Vec::new();
-    for link in &links {
-        bytes.extend_from_slice(&code_chunk(name, link));
-    }
-    let hash = core::sha256(&bytes);
-    if hash == *current {
+    require(
+        !module.is_empty(),
+        &format!("the code file {name} is empty"),
+    );
+    let Ok(size) = u32::try_from(module.len()) else {
+        fail(&format!("the code file {name} is too large to be code"))
+    };
+    let code = psibase::code_not_compressed(&module);
+    if core::sha256(&code) == *current {
         return None;
     }
-    Some((bytes, hash))
+    Some((code, size))
 }
 
 /// What `names` name under the stored folder `top`: one read for each name.
@@ -1263,8 +1364,8 @@ pub fn deploy(
         } else {
             sender.with_subaccount(psibase::Subaccount(file.sub))
         };
-        if let Some((bytes, _)) = changed_code(&entry, &code_hash_of(account)) {
-            psibase::services::setcode::Wrapper::call().setCode(account, 0, 0, bytes.into());
+        if let Some((code, size)) = changed_code(&entry, &code_hash_of(account)) {
+            psibase::services::setcode::Wrapper::call().setCode(account, 0, 0, size, code.into());
             set.push(file.sub);
         }
     }

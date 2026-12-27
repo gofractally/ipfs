@@ -39,9 +39,37 @@
 //! queries say so loudly; "no such content" is only ever said of an id or
 //! a path that nothing names.
 //!
-//! An account controls its own files. In addition to scoped app folders,
-//! Files allows App Store to publish an exact release that the site owner
-//! authorized in this transaction (`releaseSite`).
+//! ONLY THE ACCOUNT ITSELF CHANGES ITS FILES: every action that takes a
+//! path works under the sender's own top row, and there is no way to name
+//! another account's.
+//!
+//! WHAT IS PUBLISHED (gofractally/psibase#3374). An account's pages are not
+//! a path of its files: they are the folder its CODE ENTRY of the kind
+//! `psibase::SITE_KIND` names, which the node keeps beside the account's
+//! code (native table 34) and commits to in every block header. The entry
+//! is written with `setcode.setEntry`, by the account or by a sender it
+//! gave its consent for exactly that entry; this service only reads it.
+//! `followEntry` makes the store hold the folder the entry names
+//! (the row `Published`), so that it stays whole whatever the account's
+//! files become. THE RULE, the one place it is decided being
+//! [`store::site_of`]:
+//!
+//! - the store serves an account's pages ONLY WHILE WHAT IT HOLDS AS
+//!   PUBLISHED IS WHAT THE ACCOUNT'S ENTRY NAMES: the folder of its
+//!   `Published` row is the hash of the entry, both read when the pages
+//!   are asked for;
+//! - where the two differ, the account's own address is answered 404 with
+//!   the words [`NOT_PUBLISHED`] and why: never with the folder the store
+//!   followed last, and never with the folder at a path of the account's
+//!   files;
+//! - where the account has no entry and the store holds nothing for it,
+//!   it has no pages here at all (the caller's own not-found).
+//!
+//! So a path of an account's files (`/site`, or any other) is where a
+//! folder is KEPT, and changing it publishes nothing: a tool that
+//! publishes sends, in one transaction, the path's change, the account's
+//! own `setcode.setEntry(account, SITE_KIND, digest of the folder's id)`
+//! and `followEntry(account)`.
 
 #![allow(non_snake_case)]
 
@@ -50,6 +78,19 @@ pub mod store;
 pub use ipfs_core as core;
 
 pub use ipfs_core::{FILE, FOLDER};
+
+/// The first words of what an account's own address is answered (404)
+/// where the store does not hold as published what the account's entry
+/// names (the rule: this file's head). Why follows them, after `: `.
+pub const NOT_PUBLISHED: &str = "nothing is published here";
+/// Why, where the entry names a folder: the store's `Published` row for
+/// the account is not that folder. Also what `followEntry` is refused
+/// with where the store has no such folder to hold.
+pub const ENTRY_FOLDER_NOT_HELD: &str =
+    "the file store does not hold the folder this account's entry names";
+/// Why, where the account has no entry of pages and the store still holds
+/// the folder it followed last.
+pub const ENTRY_NAMES_NO_PAGES: &str = "this account's entry names no pages";
 
 /// What is waiting to be released (`Work::kind`).
 pub const WORK_CHUNK: u8 = 0;
@@ -378,6 +419,31 @@ pub mod tables {
         }
     }
 
+    /// THE FOLDER THE STORE HOLDS AS AN ACCOUNT'S PUBLISHED PAGES
+    /// (gofractally/psibase#3374): the folder the account's code entry of
+    /// the kind `psibase::SITE_KIND` named when `followEntry` was last
+    /// sent for it. The row is one holder of that folder, so the folder
+    /// stays whole while the row names it, whatever the account's files
+    /// become. One row an account, written by `followEntry` alone. The
+    /// pages are served only while this is the folder the entry names
+    /// (`store::site_of`).
+    #[table(name = "PublishedTable", index = 10)]
+    #[derive(
+        Debug,
+        Clone,
+        psio::PsszPack,
+        psio::PsszUnpack,
+        psio::PsszView,
+        psio::ToPsszSchema,
+        psio::JsonText,
+        psio::Serde,
+    )]
+    pub struct Published {
+        #[primary_key]
+        pub account: AccountNumber,
+        pub folder: Checksum256,
+    }
+
     // CONTENT: written once under its hash, never rewritten, removed when
     // released. The key is the 32 bytes of the hash under `(ipfs, index)`.
 
@@ -625,12 +691,16 @@ pub mod service {
     ///
     /// 1. For each of `code`: the file at `name` in that folder is the code
     ///    of the sender (`sub` 0) or of its sub-account `sub`. Where the
-    ///    account already runs that code, nothing is done for it: nothing
-    ///    is read, copied or billed. Otherwise the file's bytes are read
-    ///    and `setcode.setCode` is called for the account, which the
-    ///    sender must have consented to in this transaction, for exactly
-    ///    that code: `setcode.authCode(account, sha-256 of the file, 0, 0)`
-    ///    (VM type 0 and the chain's default version, as it is set here).
+    ///    The file is a module as it was compiled; it is read, and the
+    ///    code it is set as is one Brotli stream that holds it NOT
+    ///    compressed (`psibase::code_not_compressed`), with the file's
+    ///    length as the size stated. Where the account already runs that
+    ///    code, nothing more is done for it. Otherwise `setcode.setCode`
+    ///    is called for the account, which the sender must have consented
+    ///    to in this transaction, for exactly that code:
+    ///    `setcode.authCode(account, sha-256 of that stream, 0, 0)`
+    ///    (`psibase::app_deploy::deployed_code_hash`; VM type 0 and the
+    ///    chain's default version, as it is set here).
     /// 2. With `site`: THE FOLDER ITSELF becomes the folder `/site` of the
     ///    sender's files, as `setPath("/site", id)` does: the whole folder
     ///    is the site, its pages are its sub-folder `site`, and its other
@@ -650,52 +720,6 @@ pub mod service {
     #[action]
     fn deploy(folder: String, code: Vec<CodeFile>, site: bool) -> Vec<u8> {
         store::deploy(get_sender(), &folder, code, site)
-    }
-
-    /// Files grants App Store one standing permission: publish an exact
-    /// folder as its owner's site, on that owner's request. This grants no
-    /// storage quota and accepts neither code files nor a destination.
-    /// A release name (1–255 bytes) may be at the top level or one
-    /// level inside a named app's storage. Its canonical CID is 59 bytes.
-    #[action]
-    fn releaseSite(owner: AccountNumber, folder: String, expected: String) {
-        use psibase::services::{appstore, ipfs, transact};
-
-        if get_sender() != appstore::SERVICE {
-            abort_message("only App Store may publish a release");
-        }
-        let Some(names) = ipfs::release_path(&folder) else {
-            abort_message("invalid release folder");
-        };
-        if expected.len() != 59 {
-            abort_message("expected a folder content id");
-        }
-        // An inline call as App Store is insufficient. The transaction
-        // must authorize this precise action from the owner of the site.
-        let request = appstore::Wrapper::pack_from(owner).release(folder.clone(), expected.clone());
-        if !transact::Wrapper::call()
-            .getTransaction()
-            .actions
-            .contains(&request)
-        {
-            abort_message("missing owner's App Store release request");
-        }
-        let Some(entry) = store::find(Wrapper::SERVICE, owner, &names)
-            .filter(|entry| entry.kind == crate::FOLDER)
-        else {
-            abort_message("no such release folder in your files");
-        };
-        if entry.cid.to_string() != expected {
-            abort_message("release folder changed");
-        }
-        let row = crate::tables::FolderTable::read()
-            .get_index_pk()
-            .get(&entry.cid.digest)
-            .unwrap_or_else(|| abort_message("missing release folder"));
-        if row.entries == 0 {
-            abort_message("empty release folder");
-        }
-        store::deploy(owner, &folder, vec![], true);
     }
 
     /// Makes an empty folder at `path` in the sender's files. The folder
@@ -732,6 +756,42 @@ pub mod service {
     #[action]
     fn unpin(path: String) {
         store::unpin(get_sender(), &path);
+    }
+
+    /// MAKES THE STORE AGREE WITH `account`'S CODE ENTRY of the kind
+    /// `psibase::SITE_KIND` (the folder of its pages; this file's head,
+    /// "WHAT IS PUBLISHED"). The entry is read from the node's row of the
+    /// account's code entries, and:
+    ///
+    /// - the store holds as published the folder the entry names already,
+    ///   or the account has no entry and the store holds nothing for it:
+    ///   nothing is written;
+    /// - the entry names another folder, which the store has whole: the
+    ///   store holds it as the account's published folder from here on,
+    ///   and lets go of the one it held before;
+    /// - the entry names a folder the store does not have (or one whose
+    ///   release has begun): REFUSED, in the words
+    ///   `ENTRY_FOLDER_NOT_HELD`. Nothing changes: what the store held it
+    ///   still holds, and the account's address answers `NOT_PUBLISHED`
+    ///   until the two agree again;
+    /// - the account has no entry: the store lets go of what it held for
+    ///   it.
+    ///
+    /// ANYONE MAY SEND IT, for any account: it takes no word from its
+    /// sender but the account's name, and can make the store hold nothing
+    /// for that account but the one folder the account's own entry names.
+    /// The folder may be any folder the store has whole, whoever put it
+    /// and whether or not a path of the account's files names it: a
+    /// release kept under another name is published again by `setEntry`
+    /// and this action. Letting go of a folder ends this one hold: a
+    /// folder that a path or another account's row still names stays.
+    ///
+    /// WHO PAYS: the row is billed, as every row is, to the account whose
+    /// transaction writes it, and the store keeps no count of what an
+    /// account has published.
+    #[action]
+    fn followEntry(account: AccountNumber) {
+        store::follow_entry(account);
     }
 
     /// Releases what waits to be released, at most `max` steps (one step:

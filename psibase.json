@@ -7,6 +7,9 @@
   "dependencies": {
     "key-roots": {
       "reason": "Resolve recipients when sharing encrypted files."
+    },
+    "setcode": {
+      "reason": "Install stored modules authorized by the owner."
     }
   }
 }

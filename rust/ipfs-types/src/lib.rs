@@ -41,3 +41,23 @@ pub struct EntryIn {
     pub name: String,
     pub id: String,
 }
+
+/// One code file of an app folder, as `deploy` takes it: the file at
+/// `name` in the folder (a path within it: `server/service.wasm`) is the
+/// code of the sender's account (`sub` 0) or of its numbered sub-account
+/// `sub` (1: the query service `<account>+1`; 2 and up: index services;
+/// 255: a validator).
+#[derive(
+    Debug,
+    Clone,
+    psio::PsszPack,
+    psio::PsszUnpack,
+    psio::PsszView,
+    psio::ToPsszSchema,
+    psio::JsonText,
+    psio::Serde,
+)]
+pub struct CodeFile {
+    pub sub: u8,
+    pub name: String,
+}

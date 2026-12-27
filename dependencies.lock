@@ -24,7 +24,7 @@
       ]
     },
     "setcode": {
-      "sha256": "68a90802023cd87aefa9678f3f8ee68b7318c59f34fc0394856132d781074c8f",
+      "sha256": "ba8242b4bc3a24bc222af02a2666caa8f1470fae75d09b9bb13eecc3f0b03d21",
       "methods": [
         "setCode"
       ]

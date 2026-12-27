@@ -30,6 +30,10 @@ node "$PSIDE_SDK/pside.mjs" verify ../ipfs-build
 
 Make changes and run the tests in this repository. A platform release selects a reviewed commit and package digest independently of the latest development branch.
 
+## Compatibility for this branch
+
+The [next platform revision](https://github.com/gofractally/psibase/tree/070cd62c8f1491d6291600ae4a40209cf19d70ac) supplies the publication interfaces in [dependencies.lock](dependencies.lock). The existing `pside-extended` kit can run the browser tests. Its build catalog predates the five-argument `setCode`, so its dependency check blocks a complete build. Use the platform workspace for native builds until the matching SDK is released. Verify the refreshed SDK and update [pside.lock](pside.lock) before distributing a standalone release.
+
 ## Psibase workspace
 
 This repository owns the app sources and tests. Psibase pins a checkout at
