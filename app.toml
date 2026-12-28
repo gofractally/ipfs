@@ -1,0 +1,25 @@
+account = "ipfs"
+
+[service]
+source = "rust/ipfs"
+
+[query]
+source = "rust/r-ipfs"
+
+[plugin]
+source = "rust/ipfs-client-plugin"
+
+[cli]
+source = "rust/ipfs-cli-view"
+
+[pages]
+source = "site"
+entry = "ui/src/main.tsx"
+single-page = true
+
+[pages.policy]
+img-src = "'self' data: profiles.{{root}}/avatar/ branding.{{root}}"
+connect-src = "'self' profiles.{{root}}"
+
+[dependencies]
+"key-roots" = "Resolve recipients when sharing encrypted files."

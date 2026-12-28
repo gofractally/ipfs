@@ -10,7 +10,7 @@ publish.workspace = true
 psio.workspace = true
 psibase_client_plugin = { workspace = true }
 psibase_app_keys = { path = "../psibase_app_keys" }
-psibase_names = { path = "../../../psibase/rust/psibase_names" }
+psibase_names.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

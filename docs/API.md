@@ -1,11 +1,11 @@
 # Files service API
 
-The authoritative interface is the schema embedded in the compiled service. The SDK checks the action annotations against that schema and binds the documentation to the exact schema bytes by SHA-256.
+Each compiled service publishes a schema beside its Wasm. Verify the service identity and schema bytes before using action annotations. The optional generated documentation must match the SHA-256 of the exact schema.
 
-| Service | Action reference | Generated files under `schema/` |
+| Service | Action reference | Deployment schema |
 | --- | --- | --- |
-| @ipfs | [ipfs.rs](ipfs.rs) | `ipfs.json` and `ipfs.docs.json` |
-| @ipfs+1 | [ipfs-rpc.rs](ipfs-rpc.rs) | `ipfs-rpc.json` and `ipfs-rpc.docs.json` |
+| @ipfs | [ipfs.rs](ipfs.rs) | `server/ipfs.schema.json` |
+| @ipfs+1 | [ipfs-rpc.rs](ipfs-rpc.rs) | `server/ipfs-query.schema.json` |
 
 ## Queries
 

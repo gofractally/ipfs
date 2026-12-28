@@ -46,6 +46,7 @@
 #![allow(non_snake_case)]
 
 pub mod apps;
+mod atomic_release;
 pub mod store;
 pub use ipfs_core as core;
 
@@ -624,12 +625,11 @@ pub mod service {
     /// action:
     ///
     /// 1. For each of `code`: the file at `name` in that folder is the code
-    ///    of the sender (`sub` 0) or of its sub-account `sub`. Where the
-    ///    account already runs that code, nothing is done for it: nothing
-    ///    is read, copied or billed. Otherwise the file's bytes are read
-    ///    and `setcode.setCode` is called for the account, which the
-    ///    sender must have consented to in this transaction, for exactly
-    ///    that code: `setcode.authCode(account, sha-256 of the file, 0, 0)`
+    ///    of the sender (`sub` 0) or of its sub-account `sub`. The file is
+    ///    read and wrapped in a Brotli stream with code_not_compressed.
+    ///    Unchanged code is skipped. Otherwise the sender must authorize
+    ///    this exact stored stream with setcode.authCode before deploy.
+    ///    Its digest is psibase::app_deploy::deployed_code_hash(module)
     ///    (VM type 0 and the chain's default version, as it is set here).
     /// 2. With `site`: THE FOLDER ITSELF becomes the folder `/site` of the
     ///    sender's files, as `setPath("/site", id)` does: the whole folder
@@ -659,12 +659,13 @@ pub mod service {
     /// level inside a named app's storage. Its canonical CID is 59 bytes.
     #[action]
     fn releaseSite(owner: AccountNumber, folder: String, expected: String) {
-        use psibase::services::{appstore, ipfs, transact};
+        use crate::atomic_release as appstore;
+        use psibase::services::transact;
 
         if get_sender() != appstore::SERVICE {
             abort_message("only App Store may publish a release");
         }
-        let Some(names) = ipfs::release_path(&folder) else {
+        let Some(names) = appstore::release_path(&folder) else {
             abort_message("invalid release folder");
         };
         if expected.len() != 59 {

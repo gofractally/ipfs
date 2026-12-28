@@ -25,7 +25,7 @@ fn cp() {}
 /// @action deploy
 /// @brief Install code or site content from a directory in the caller's files.
 /// @param folder Directory in the owner's file tree.
-/// @param code Code files with the destination service numbers.
+/// @param code Raw modules and destination subaccount numbers. Authorize each changed module using the digest of its stored Brotli stream.
 /// @param site Publish the directory as a site when enabled.
 /// @auth The account changing its own files.
 /// @return Subaccount numbers updated by this deployment.
@@ -94,7 +94,7 @@ fn putFolder() {}
 /// @param owner Publisher who owns the staged site.
 /// @param folder Directory in the owner's file tree.
 /// @param expected Exact expected directory CID.
-/// @auth The App Store service.
+/// @auth Only App Store, with the owner's exact release request in this transaction.
 /// @return No return value.
 fn releaseSite() {}
 

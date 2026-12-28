@@ -24,13 +24,13 @@
       ]
     },
     "setcode": {
-      "sha256": "68a90802023cd87aefa9678f3f8ee68b7318c59f34fc0394856132d781074c8f",
+      "sha256": "ba8242b4bc3a24bc222af02a2666caa8f1470fae75d09b9bb13eecc3f0b03d21",
       "methods": [
         "setCode"
       ]
     },
     "vserver": {
-      "sha256": "19139da0df1de7fa7c7b8e64da71594e588cae2b867284f8330f706310ec1b0f",
+      "sha256": "07f0acc83ebacfb682edebad3a0a87d96eacbff2eb1b033cd907133cbe8220c5",
       "methods": [
         "get_disk_cost",
         "is_billing_enabled"
