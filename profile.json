@@ -1,8 +1,0 @@
-{
-  "name": "Files",
-  "summary": "Keep files and folders on the network, and share them by a link.",
-  "category": "productivity",
-  "links": {
-    "source": "https://github.com/gofractally/ipfs"
-  }
-}

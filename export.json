@@ -1,0 +1,26 @@
+{
+  "source": "4aa35ffe81edb49d88ae3301faedd5dc0734833a",
+  "packages": {
+    "deps/ipfs": "bafybeicvj53e4a4amgft3jbsyrouwxycdia3c43de5vup2sv6aa33ial4m",
+    "deps/ipfs+1": "bafybeibejto2qrwpj4j2ruaw64fudar7fu66a7esz6y3zcb6adijl266eq",
+    "libraries/ipfs": "bafybeiebynrwmysi374zke7jd4gefzbs24yum4nwkt2jhsi45nujnkdrja",
+    "libraries/ipfs-client-api": "bafybeieh6f4jrsdr5eihpwqtfk6nr2pmkcmjeoiog5gy2rlkf24dypb5py",
+    "libraries/ipfs-core": "bafybeifjzj5fja2u5flx6iuqdsmr7mh57hrzajdzhzmqo52t2flwbt4ooa",
+    "libraries/r-ipfs": "bafybeif7uyuopmca64zlgjd46ow7bxc6pmm3ckuz3ivkreihc6uxynsw6u",
+    "libraries/xfiles-client-api": "bafybeiaqqeflgfathqq62daky64jnie6jnqx4xwy7hp3f3ovqsczgfedwy"
+  },
+  "contracts": {
+    "ipfs": {
+      "origin": "https://github.com/gofractally/ipfs.git",
+      "commit": "4aa35ffe81edb49d88ae3301faedd5dc0734833a",
+      "tree": "4e05a40c38a085942795c3eb69e3c7e802146c17",
+      "lockSha256": "e682c4e67ac032ea6d991cf9dc3c9bda6b427d914356928dc5b6165ef2c11c26"
+    },
+    "ipfs+1": {
+      "origin": "https://github.com/gofractally/ipfs.git",
+      "commit": "4aa35ffe81edb49d88ae3301faedd5dc0734833a",
+      "tree": "4e05a40c38a085942795c3eb69e3c7e802146c17",
+      "lockSha256": "a220c617830dcf8550c4a39c596c652485852d72ac5ab83e9fe8778fe127424c"
+    }
+  }
+}
