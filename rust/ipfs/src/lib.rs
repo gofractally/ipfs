@@ -473,6 +473,49 @@ pub struct Stat {
     pub tier: u8,
 }
 
+// getTransaction returns the pinned network transaction. Its claims name
+// full verifier hashes. Never unpack the unrelated claims or action payloads.
+mod authorized {
+    use psibase::{
+        call_or_abort, get_service, services::transact, Action, ActionPsszAccessors, Checksum256,
+        ServiceWrapper, Tapos,
+    };
+
+    #[derive(psio::PsszPack)]
+    struct Claim {
+        verifier: Checksum256,
+        raw_data: Vec<u8>,
+    }
+
+    #[derive(psio::PsszPack, psio::PsszView)]
+    struct Transaction {
+        tapos: Tapos,
+        actions: Vec<Action>,
+        claims: Vec<Claim>,
+    }
+
+    pub fn transaction() -> Vec<u8> {
+        let action = transact::Wrapper::pack_from(get_service()).getTransaction();
+        call_or_abort(action.sender, action.service, action.method, &action.rawData, 0)
+    }
+
+    pub fn contains(transaction: &[u8], required: &[Action]) -> bool {
+        let actions = psio::PsszView::<Transaction>::trusted(transaction).actions();
+        if required.is_empty() || required.len() > actions.len() {
+            return false;
+        }
+        (0..=actions.len() - required.len()).any(|start| {
+            required.iter().enumerate().all(|(offset, expected)| {
+                let action = actions.get(start + offset);
+                action.sender().bytes() == expected.sender.value.to_le_bytes()
+                    && action.service().bytes() == expected.service.value.to_le_bytes()
+                    && action.method().bytes() == expected.method.value.to_le_bytes()
+                    && action.rawData().bytes() == expected.rawData.as_slice()
+            })
+        })
+    }
+}
+
 #[psibase::service(name = "ipfs", tables = "tables")]
 pub mod service {
     use crate::store;
@@ -660,7 +703,6 @@ pub mod service {
     #[action]
     fn releaseSite(owner: AccountNumber, folder: String, expected: String) {
         use crate::atomic_release as appstore;
-        use psibase::services::transact;
 
         if get_sender() != appstore::SERVICE {
             abort_message("only App Store may publish a release");
@@ -674,11 +716,8 @@ pub mod service {
         // An inline call as App Store is insufficient. The transaction
         // must authorize this precise action from the owner of the site.
         let request = appstore::Wrapper::pack_from(owner).release(folder.clone(), expected.clone());
-        if !transact::Wrapper::call()
-            .getTransaction()
-            .actions
-            .contains(&request)
-        {
+        let tx = crate::authorized::transaction();
+        if !crate::authorized::contains(&tx, std::slice::from_ref(&request)) {
             abort_message("missing owner's App Store release request");
         }
         let Some(entry) = store::find(Wrapper::SERVICE, owner, &names)

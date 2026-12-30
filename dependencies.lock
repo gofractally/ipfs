@@ -1,6 +1,12 @@
 {
   "format": 1,
   "interfaces": {
+    "appstore": {
+      "sha256": "1774dbbfbb4ece28751d1b1dd1a1072c86f737e9205334006c4e07d1375e0163",
+      "methods": [
+        "release"
+      ]
+    },
     "events": {
       "sha256": "fdbd0224d3507a9d3b884cebeba19b2ef1860597ebf8546f76294698c75d0dad",
       "methods": [
@@ -8,7 +14,7 @@
       ]
     },
     "http": {
-      "sha256": "cd1ecacc39fcc05c427144814de9494187b669e814014734a751d95f8cdd4b7e",
+      "sha256": "723d68f8dd72d9331cc75446bc291b287dba4cdcc8c61985cf28db2d9aae7a06",
       "methods": [
         "getServer"
       ]
@@ -29,13 +35,85 @@
         "setCode"
       ]
     },
+    "transact": {
+      "sha256": "6bd0db7c03f7c0dd5220d5905b573d00117c7cc2eb6150e7a5b6fcef6e67e387",
+      "methods": [
+        "getTransaction"
+      ]
+    },
     "vserver": {
-      "sha256": "07f0acc83ebacfb682edebad3a0a87d96eacbff2eb1b033cd907133cbe8220c5",
+      "sha256": "bd6a1dc2f4638648a96b56873c7f2775c154c57ea6cd4de660b4345aa243549b",
       "methods": [
         "get_disk_cost",
         "is_billing_enabled"
       ]
     }
   },
-  "libraries": {}
+  "libraries": {},
+  "packages": {
+    "deps/appstore": {
+      "publisher": "appstore",
+      "handle": "bafybeies7rkv53pu3rc7asbxslz2wyzk77q4n3qkrxb3poa5rzjosdwkcm",
+      "revision": "9b994a3f66905a7b8a194070fe7235efde256ade",
+      "locations": [
+        "https://github.com/gofractally/appstore/tree/9b994a3f66905a7b8a194070fe7235efde256ade/deps/appstore"
+      ]
+    },
+    "deps/events": {
+      "publisher": "events",
+      "handle": "bafybeiccwl7jy5sx4op6qczptqdysdbtup2u4rglryw7kezp3naw7gywae",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/events"
+      ]
+    },
+    "deps/http": {
+      "publisher": "http",
+      "handle": "bafybeihgagwbnpuhu7hwm2u76q7jlhekfbsvuqbd2wreuflxn4vjton5jm",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/http"
+      ]
+    },
+    "deps/key-roots": {
+      "publisher": "key-roots",
+      "handle": "bafybeiahttbcfqgu7zkh6aqgpamskg4cu3vtuh2zwta6sz5eehxdkhh2ji",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/key-roots"
+      ]
+    },
+    "deps/merkle": {
+      "publisher": "merkle",
+      "handle": "bafybeieqluvrvoiloomv5hfkqstjxguh3leejexpw6d53h6z6ogb4jf5o4",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/merkle"
+      ]
+    },
+    "deps/setcode": {
+      "publisher": "setcode",
+      "handle": "bafybeihkokvmclja2zbkvgfub5ztoql423edb5blq6lnyca2fugp7aoeem",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/setcode"
+      ]
+    },
+    "deps/transact": {
+      "publisher": "transact",
+      "handle": "bafybeigk5pry5jyakhb4twj2hnz35dflgsmreoeqrk5xk23bpcaxcy4qoe",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/transact"
+      ]
+    },
+    "deps/vserver": {
+      "publisher": "vserver",
+      "handle": "bafybeiey52zhkbiglo7ccivmgfyjrmexuz7f56yxq54sdxms4fqiplz6aa",
+      "revision": "cd70bc1b53f18698d7d786fffcf5058c7f6a9f29",
+      "locations": [
+        "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/vserver"
+      ]
+    }
+  }
 }
