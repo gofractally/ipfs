@@ -114,6 +114,54 @@
       "locations": [
         "https://github.com/gofractally/psinet/tree/cd70bc1b53f18698d7d786fffcf5058c7f6a9f29/deps/vserver"
       ]
+    },
+    "libraries/contacts-key-schema": {
+      "publisher": "contacts",
+      "handle": "bafybeigo2se2qfs4zoaj4fdntrmc5z7ccpn4f7jcxi4eywzkpkz45sq24y",
+      "revision": "6ca392508f7874050b133939ee3d2d32b800af17",
+      "locations": [
+        "https://github.com/gofractally/contacts/tree/6ca392508f7874050b133939ee3d2d32b800af17/libraries/contacts-key-schema"
+      ]
+    },
+    "libraries/key-roots-client-api": {
+      "publisher": "contacts",
+      "handle": "bafybeib5wnnzoxnovw5x3knu2amzjuhjk5hs55oo3cqh7wxnnzdz23zbg4",
+      "revision": "6ca392508f7874050b133939ee3d2d32b800af17",
+      "locations": [
+        "https://github.com/gofractally/contacts/tree/6ca392508f7874050b133939ee3d2d32b800af17/libraries/key-roots-client-api"
+      ]
+    },
+    "libraries/psibase_app_keys": {
+      "publisher": "contacts",
+      "handle": "bafybeidazheyfdyqogczxwso2vmsg6q5gyzv3fbrlznjd5funjnko7ffzq",
+      "revision": "6ca392508f7874050b133939ee3d2d32b800af17",
+      "locations": [
+        "https://github.com/gofractally/contacts/tree/6ca392508f7874050b133939ee3d2d32b800af17/libraries/psibase_app_keys"
+      ]
+    },
+    "ui/common": {
+      "publisher": "ipfs",
+      "handle": "bafybeiee5hrcgx35ogywmztzgbkunspx2m7an2n2aurml6nbe7jxz67u7e",
+      "revision": "e73966628d6015ca99d543f8c6b0a940af70cfaa",
+      "locations": [
+        "https://github.com/gofractally/ipfs/tree/e73966628d6015ca99d543f8c6b0a940af70cfaa/ui/common"
+      ]
+    },
+    "ui/vendor": {
+      "publisher": "ipfs",
+      "handle": "bafybeiaqzxjhbefhiwf7kw6c5v3gjkampy2p47bvrugbakptoxpxsy2ejm",
+      "revision": "e73966628d6015ca99d543f8c6b0a940af70cfaa",
+      "locations": [
+        "https://github.com/gofractally/ipfs/tree/e73966628d6015ca99d543f8c6b0a940af70cfaa/ui/vendor"
+      ]
+    },
+    "tests/vendor": {
+      "publisher": "ipfs",
+      "handle": "bafybeifxoiof7terequoggtzlf3twrb4lw3ohu5r43uedpqckrm6xlwdcq",
+      "revision": "e73966628d6015ca99d543f8c6b0a940af70cfaa",
+      "locations": [
+        "https://github.com/gofractally/ipfs/tree/e73966628d6015ca99d543f8c6b0a940af70cfaa/tests/vendor"
+      ]
     }
   }
 }

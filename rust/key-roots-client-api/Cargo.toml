@@ -7,10 +7,15 @@ edition.workspace = true
 publish.workspace = true
 
 [dependencies]
+contacts-key-schema.workspace = true
 psio.workspace = true
 psibase_client_plugin = { workspace = true }
-psibase_app_keys = { path = "../psibase_app_keys" }
+psibase_app_keys = { workspace = true }
 psibase_names.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true
+
+[lib]
+# Native Cargo uses the same verified source as PsiDE.
+path = "../../libraries/key-roots-client-api/src/lib.rs"
