@@ -652,6 +652,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "contacts-key-schema"
+version = "0.29.0"
+
+[[package]]
 name = "core-foundation"
 version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1779,6 +1783,7 @@ dependencies = [
 name = "key-roots-client-api"
 version = "0.29.0"
 dependencies = [
+ "contacts-key-schema",
  "psibase_app_keys",
  "psibase_client_plugin",
  "psibase_names",
@@ -2279,6 +2284,8 @@ dependencies = [
  "percent-encoding",
  "pkcs8",
  "psibase-rust-workspace-hack",
+ "psibase_checker_list",
+ "psibase_code",
  "psibase_macros",
  "psibase_names",
  "psio",
@@ -2355,12 +2362,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "psibase_checker_list"
+version = "0.29.0"
+
+[[package]]
 name = "psibase_client_plugin"
 version = "0.29.0"
 dependencies = [
  "paste",
  "psio",
  "ratatui",
+]
+
+[[package]]
+name = "psibase_code"
+version = "0.29.0"
+dependencies = [
+ "brotli",
+ "brotli-decompressor",
 ]
 
 [[package]]
