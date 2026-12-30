@@ -554,6 +554,7 @@ impl Host {
                                     number: self.block,
                                     id: String::new(),
                                 }),
+                                answers: None,
                             }),
                             Err(refusal) => {
                                 broker::reply(
@@ -693,6 +694,7 @@ impl Host {
             block,
             answer: None,
             events,
+            time: None,
         };
         broker::reply(
             plugin,
