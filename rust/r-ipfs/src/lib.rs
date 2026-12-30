@@ -123,21 +123,46 @@ pub fn rows_reply(
     }
 }
 
+// HTTP clients expect JSON here. Keep the original field names, numeric
+// sizes and escaped strings without building a dynamically typed document.
+fn json<T: psio::json::JsonText>(status: u16, value: T) -> psibase::HttpReply {
+    psibase::HttpReply {
+        status,
+        contentType: "application/json".into(),
+        body: psio::to_json(&value).into_bytes().into(),
+        headers: Vec::new(),
+    }
+}
+
+fn http_error(status: u16, message: &str) -> psibase::HttpReply {
+    #[derive(psio::JsonText)]
+    struct Failure {
+        error: String,
+    }
+    json(
+        status,
+        Failure {
+            error: message.into(),
+        },
+    )
+}
+
 /// The answer for a stored file of more chunks than one reply can name
 /// (`MAX_ROWS`): it is there, and is read chunk by chunk.
 pub fn too_many_rows_reply(cid: &ipfs::core::Cid, chunks: u64) -> psibase::HttpReply {
-    let value = serde_json::json!({
-        "error": "too-many-chunks",
-        "message": format!("this file is {chunks} chunks, and one reply sends at most {MAX_ROWS}. Fetch its chunks one by one."),
-        "handle": cid.to_string(),
-        "chunks": format!("/ipfs/{cid}?chunks=0"),
-    });
-    psibase::HttpReply {
-        status: 500,
-        contentType: "application/json".into(),
-        body: value.to_string().into_bytes().into(),
-        headers: Vec::new(),
+    #[derive(psio::JsonText)]
+    struct TooMany {
+        error: String,
+        message: String,
+        handle: String,
+        chunks: String,
     }
+    json(500, TooMany {
+        error: "too-many-chunks".into(),
+        message: format!("this file is {chunks} chunks, and one reply sends at most {MAX_ROWS}. Fetch its chunks one by one."),
+        handle: cid.to_string(),
+        chunks: format!("/ipfs/{cid}?chunks=0"),
+    })
 }
 
 /// The headers that say a reply's body is the Brotli stream of the file
@@ -620,7 +645,7 @@ mod service {
     use ipfs::core::Cid;
     use psibase::*;
 
-    #[derive(SimpleObject)]
+    #[derive(SimpleObject, psio::JsonText)]
     struct FileEntry {
         name: String,
         /// "file" or "folder"
@@ -628,6 +653,7 @@ mod service {
         /// A file's stored bytes; a folder's: the bytes of everything under it.
         size: u64,
         /// A file's type, from the end of its name; empty for a folder.
+        #[psio(name = "type")]
         content_type: String,
         /// The content id: a file's handle, or a folder's id.
         handle: String,
@@ -636,7 +662,8 @@ mod service {
         encoding: String,
     }
 
-    #[derive(SimpleObject)]
+    #[derive(SimpleObject, psio::JsonText)]
+    #[psio(rename_all = "camelCase")]
     struct FolderPage {
         /// The folder's content id: the hash of everything in it.
         id: String,
@@ -648,7 +675,7 @@ mod service {
         end_cursor: String,
     }
 
-    #[derive(SimpleObject)]
+    #[derive(SimpleObject, psio::JsonText)]
     struct ChunkRef {
         /// The sha-256 of the chunk (hex).
         hash: String,
@@ -657,7 +684,7 @@ mod service {
         size: u32,
     }
 
-    #[derive(SimpleObject)]
+    #[derive(SimpleObject, psio::JsonText)]
     struct ChunkPage {
         /// The file's size in bytes.
         size: u64,
@@ -925,17 +952,8 @@ mod service {
         }
     }
 
-    fn json(status: u16, value: serde_json::Value) -> HttpReply {
-        HttpReply {
-            status,
-            contentType: "application/json".into(),
-            body: value.to_string().into_bytes().into(),
-            headers: Vec::new(),
-        }
-    }
-
     fn not_found() -> HttpReply {
-        json(404, serde_json::json!({ "error": "not-found" }))
+        http_error(404, "not-found")
     }
 
     /// A stored file: its bytes, if it is one chunk; the rows of its
@@ -1088,26 +1106,24 @@ mod service {
     /// (gofractally/psibase#2443).
     fn plugin_ids(request: &HttpRequest) -> HttpReply {
         const MOST: usize = 256;
-        let asked: Option<Vec<(String, String)>> =
-            serde_json::from_slice::<serde_json::Value>(&request.body)
-                .ok()
-                .and_then(|body| {
-                    body.get("files")?
-                        .as_array()?
-                        .iter()
-                        .map(|file| {
-                            Some((
-                                file.get("site")?.as_str()?.to_string(),
-                                file.get("path")?.as_str()?.to_string(),
-                            ))
-                        })
-                        .collect()
-                });
-        let mut reply = match asked {
-            Some(files) if files.len() <= MOST => {
+        #[derive(psio::JsonText)]
+        struct File {
+            site: String,
+            path: String,
+        }
+        #[derive(psio::JsonText)]
+        struct Request {
+            files: Vec<File>,
+        }
+        #[derive(psio::JsonText)]
+        struct Reply {
+            ids: Vec<Option<String>>,
+        }
+        let mut reply = match psio::from_json::<Request>(&request.body[..]) {
+            Ok(Request { files }) if files.len() <= MOST => {
                 let ids: Vec<Option<String>> = files
                     .iter()
-                    .map(|(site, path)| {
+                    .map(|File { site, path }| {
                         if !path.ends_with(".wasm") || path.contains(['?', '#']) {
                             return None;
                         }
@@ -1117,16 +1133,10 @@ mod service {
                             .map(|found| found.handle)
                     })
                     .collect();
-                json(200, serde_json::json!({ "ids": ids }))
+                json(200, Reply { ids })
             }
-            Some(_) => json(
-                400,
-                serde_json::json!({ "error": "too many files asked about" }),
-            ),
-            None => json(
-                400,
-                serde_json::json!({ "error": "the body is {\"files\":[{\"site\":...,\"path\":...}]}" }),
-            ),
+            Ok(_) => http_error(400, "too many files asked about"),
+            Err(_) => http_error(400, r#"the body is {"files":[{"site":...,"path":...}]}"#),
         };
         reply.headers = psibase::allow_cors_with_origin("*");
         reply
@@ -1165,18 +1175,12 @@ mod service {
             let rest = unescape(rest)?;
             let (id, inner) = rest.split_once('/').unwrap_or((&rest, ""));
             let Some(cid) = Cid::parse(id) else {
-                return Some(json(
-                    400,
-                    serde_json::json!({ "error": "not-a-content-id" }),
-                ));
+                return Some(http_error(400, "not-a-content-id"));
             };
             if let Some(page) = arg(query, "chunks") {
                 let page = chunk_page(&cid, page.parse().unwrap_or(0));
                 return Some(match page {
-                    Some(page) => json(
-                        200,
-                        serde_json::json!({ "size": page.size, "pages": page.pages, "chunks": page.chunks.iter().map(|c| serde_json::json!({ "hash": c.hash, "handle": c.handle, "size": c.size })).collect::<Vec<_>>() }),
-                    ),
+                    Some(page) => json(200, page),
                     None => not_found(),
                 });
             }
@@ -1216,12 +1220,7 @@ mod service {
             let name = match arg(query, "filename") {
                 Some(name) => match unescape(name).filter(|name| !name.contains('/')) {
                     Some(name) => name,
-                    None => {
-                        return Some(json(
-                            400,
-                            serde_json::json!({ "error": "filename-is-not-a-name" }),
-                        ))
-                    }
+                    None => return Some(http_error(400, "filename-is-not-a-name")),
                 },
                 None => String::new(),
             };
@@ -1289,16 +1288,7 @@ mod service {
             arg(query, "first").and_then(|n| n.parse().ok()),
             arg(query, "after").and_then(unescape),
         );
-        json(
-            200,
-            serde_json::json!({
-                "id": page.id,
-                "count": page.count,
-                "entries": page.entries.iter().map(|e| serde_json::json!({ "name": e.name, "kind": e.kind, "size": e.size, "type": e.content_type, "handle": e.handle, "encoding": e.encoding })).collect::<Vec<_>>(),
-                "hasNextPage": page.has_next_page,
-                "endCursor": page.end_cursor,
-            }),
-        )
+        json(200, page)
     }
 
     /// What `path` names under `folder` of `account`'s files (its site
