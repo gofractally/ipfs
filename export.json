@@ -1,0 +1,26 @@
+{
+  "source": "5cc34214f54c519c115c2707a2c5179e647933a0",
+  "packages": {
+    "deps/ipfs": "bafybeigmerykduybpwpigo3mudmx64yvgy6sr6pcv4cjfxxhh7giiu55bq",
+    "deps/ipfs+1": "bafybeibejto2qrwpj4j2ruaw64fudar7fu66a7esz6y3zcb6adijl266eq",
+    "libraries/ipfs": "bafybeiebynrwmysi374zke7jd4gefzbs24yum4nwkt2jhsi45nujnkdrja",
+    "libraries/ipfs-client-api": "bafybeieh6f4jrsdr5eihpwqtfk6nr2pmkcmjeoiog5gy2rlkf24dypb5py",
+    "libraries/ipfs-core": "bafybeifjzj5fja2u5flx6iuqdsmr7mh57hrzajdzhzmqo52t2flwbt4ooa",
+    "libraries/r-ipfs": "bafybeif7uyuopmca64zlgjd46ow7bxc6pmm3ckuz3ivkreihc6uxynsw6u",
+    "libraries/xfiles-client-api": "bafybeiaqqeflgfathqq62daky64jnie6jnqx4xwy7hp3f3ovqsczgfedwy"
+  },
+  "contracts": {
+    "ipfs": {
+      "origin": "https://github.com/gofractally/psibase.git",
+      "commit": "0e388c6b8025f6ed0c75dc99e4758736409d22fb",
+      "tree": "a5d6f38bd8e0a3c9b96ffd6b1ac07c4e1e5d285c",
+      "lockSha256": "887adfc745fb575dbb6db2b2c1a2e0467db7f5fd9f16bdd4960e0ac94d4b4037"
+    },
+    "ipfs+1": {
+      "origin": "https://github.com/gofractally/ipfs.git",
+      "commit": "4aa35ffe81edb49d88ae3301faedd5dc0734833a",
+      "tree": "4e05a40c38a085942795c3eb69e3c7e802146c17",
+      "lockSha256": "a220c617830dcf8550c4a39c596c652485852d72ac5ab83e9fe8778fe127424c"
+    }
+  }
+}
